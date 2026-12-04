@@ -163,6 +163,9 @@
 }
 
 .clavis-page.sp-page .sp-nav {
+  /* The containing block of its links' visually-hidden text, so that text scrolls with the bar
+     instead of poking past the panel's edge and widening the page. */
+  position: relative;
   display: flex;
   gap: 2px;
   margin: 0;
