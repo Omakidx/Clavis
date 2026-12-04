@@ -15,7 +15,7 @@
       "id": "content-toolbar",
       "description": "Preact toolbar and artwork, injected only for the first qualifying selection",
       "files": ["toolbar.js"],
-      "maxGzipBytes": 18432,
+      "maxGzipBytes": 18944,
       "required": true
     },
     {

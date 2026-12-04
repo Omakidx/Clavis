@@ -4,15 +4,20 @@ import { devOrigin } from '../../../lib/account/dev-config';
 
 const PROD = 'https://clavis-api-production.up.railway.app';
 const GOOGLE = 'https://accounts.google.com/o/oauth2/v2/auth';
+const CLIENT_ID = '369303980188-9gn5c8jk0ojia68hi3m3gn7arqqpspqc.apps.googleusercontent.com';
 
 describe('account configuration', () => {
-  it('defaults to the production host and Google', () => {
+  it('defaults to the production host, Google and the built-in public client id', () => {
     expect(resolveAccountConfig({}, false)).toEqual({
       apiOrigin: PROD,
-      googleClientId: '',
+      googleClientId: CLIENT_ID,
       googleAuthUrl: GOOGLE,
       googleLoginHint: undefined,
     });
+    // A clean clone (no .env.local) still has sign-in: blank means the default, not "unset".
+    expect(resolveAccountConfig({ WXT_CLAVIS_GOOGLE_CLIENT_ID: '  ' }, false).googleClientId).toBe(
+      CLIENT_ID,
+    );
   });
 
   it('a store build ignores every dev override and never takes http', () => {
