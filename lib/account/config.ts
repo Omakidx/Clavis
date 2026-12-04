@@ -2,12 +2,14 @@ import {
   CLAVIS_API_ORIGIN_DEFAULT,
   ENDPOINT_OVERRIDES,
   GOOGLE_AUTHORIZE_URL,
+  GOOGLE_CLIENT_ID_DEFAULT,
 } from '../config/constants';
 import { applyDevOverrides, type DevEnv } from './dev-config';
 
 /**
  * Where sign-in and sync go (docs/clavis-sync-design.md 2.1, 7.1). Build-time configuration:
- * - `WXT_CLAVIS_GOOGLE_CLIENT_ID`: the public Web-application client id. Empty = "not configured".
+ * - `WXT_CLAVIS_GOOGLE_CLIENT_ID`: the public Web-application client id; unset or blank = the
+ *   built-in production id, so a plain build always has sign-in.
  * - `WXT_CLAVIS_API_ORIGIN`: the API origin, read only where overrides are allowed; a store build
  *   always uses the production default.
  * - Dev/test builds only (`OVERRIDES_ALLOWED`): a local `http:` API origin, an authorize URL for a
@@ -46,14 +48,15 @@ export function httpsOrigin(raw: string | undefined): string | null {
 /** The store configuration for `env`: production defaults, an `https:` origin, the client id. */
 export function storeAccountConfig(
   env: AccountEnv,
-  defaults: { apiOrigin: string; googleAuthUrl: string } = {
+  defaults: { apiOrigin: string; googleAuthUrl: string; googleClientId: string } = {
     apiOrigin: CLAVIS_API_ORIGIN_DEFAULT,
     googleAuthUrl: GOOGLE_AUTHORIZE_URL,
+    googleClientId: GOOGLE_CLIENT_ID_DEFAULT,
   },
 ): AccountConfig {
   return {
     apiOrigin: httpsOrigin(env.WXT_CLAVIS_API_ORIGIN) ?? defaults.apiOrigin,
-    googleClientId: (env.WXT_CLAVIS_GOOGLE_CLIENT_ID ?? '').trim(),
+    googleClientId: (env.WXT_CLAVIS_GOOGLE_CLIENT_ID ?? '').trim() || defaults.googleClientId,
     googleAuthUrl: defaults.googleAuthUrl,
     googleLoginHint: undefined,
   };
@@ -66,7 +69,7 @@ export function storeAccountConfig(
 export function resolveAccountConfig(
   env: AccountEnv,
   allowOverrides: boolean,
-  defaults?: { apiOrigin: string; googleAuthUrl: string },
+  defaults?: { apiOrigin: string; googleAuthUrl: string; googleClientId: string },
 ): AccountConfig {
   const base = storeAccountConfig(env, defaults);
   return allowOverrides ? applyDevOverrides(base, env) : base;

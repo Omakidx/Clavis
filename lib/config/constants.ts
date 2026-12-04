@@ -138,6 +138,13 @@ export const FEATURES = {
  * package) or in a `wxt` dev-server build (`import.meta.env.DEV`, read in lib/account/config.ts). In every other build the override env vars are ignored.
  */
 export const CLAVIS_API_ORIGIN_DEFAULT = 'https://clavis-api-production.up.railway.app';
+/**
+ * The public Web-application OAuth client id of Clavis Sync (design 2.1): not a secret, the same
+ * in every shipped copy. A build may override it with `WXT_CLAVIS_GOOGLE_CLIENT_ID`; the client
+ * SECRET exists only on the server.
+ */
+export const GOOGLE_CLIENT_ID_DEFAULT =
+  '369303980188-9gn5c8jk0ojia68hi3m3gn7arqqpspqc.apps.googleusercontent.com';
 export const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const ENDPOINT_OVERRIDES: boolean = false;
 
