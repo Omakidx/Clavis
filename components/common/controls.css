@@ -212,28 +212,33 @@
 }
 
 .clavis-page .clavis-choice {
-  /* A pill on one line (half the 34px height is below this); soft corners once the text wraps. */
-  border-radius: var(--radius-lg);
-  align-items: center;
+  /* A quiet card with the fields' corner radius; the radio sits on the first line of its text. */
+  border-radius: var(--radius-field);
+  align-items: flex-start;
   gap: 10px;
-  border-color: rgb(220 224 207 / 75%);
+  padding: 10px 12px;
+  border-color: rgb(220 224 207 / 85%);
   background: rgb(255 255 255 / 22%);
+  line-height: 1.45;
   transition:
     background-color 160ms ease,
-    border-color 160ms ease;
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 .clavis-page .clavis-choice:hover {
+  border-color: rgb(252 163 17 / 45%);
   background: var(--surface);
 }
 .clavis-page .clavis-choice:has(input:checked) {
-  border-color: rgb(252 163 17 / 35%);
+  border-color: rgb(252 163 17 / 70%);
   background: rgb(255 235 196 / 65%);
+  box-shadow: inset 0 0 0 1px rgb(252 163 17 / 35%);
 }
 .clavis-page .clavis-choice input[type='radio'] {
   appearance: none;
   width: 17px;
   height: 17px;
-  margin: 0;
+  margin: 2px 0 0;
   border: 1px solid #b1b5a6;
   border-radius: 50%;
   background: rgb(255 255 255 / 75%);
@@ -263,6 +268,7 @@
   background-color: var(--info-bg);
 }
 :is(.clavis-page, .reader) .clavis-choice:focus-within {
+  border-color: var(--accent);
   background: var(--surface);
 }
 .clavis-page a:focus-visible,
