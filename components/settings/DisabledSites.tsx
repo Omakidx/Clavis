@@ -5,6 +5,7 @@ import type { ClientError } from '../../lib/ui-client/errors';
 import { checkNewSite } from '../../lib/ui-client/hostnames';
 import { openSettingsPage } from '../../lib/ui-client/navigation';
 import type { ClientResult } from '../../lib/ui-client/request';
+import { DeleteIcon } from '../common/Icons';
 import { Button, ErrorNotice, LiveStatus } from '../common/ui';
 import { useToast } from '../common/Toast';
 
@@ -94,7 +95,7 @@ export function DisabledSites({ sites, save }: DisabledSitesProps) {
             <input
               id={inputId}
               ref={inputRef}
-              className="clavis-input"
+              className="clavis-input clavis-input--pill"
               type="text"
               inputMode="url"
               autoComplete="off"
@@ -130,10 +131,13 @@ export function DisabledSites({ sites, save }: DisabledSitesProps) {
                 {host}
               </span>
               <Button
+                variant="danger"
+                className="clavis-button--icon"
                 disabled={busy}
                 aria-label={t('siteDisabledRemove', host)}
                 onClick={() => void remove(host)}
               >
+                <DeleteIcon />
                 {t('siteDisabledRemoveShort')}
               </Button>
             </li>

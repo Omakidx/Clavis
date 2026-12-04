@@ -13,6 +13,7 @@ import { parseReaderSpeechEvent, readerSpeech } from '../../lib/pdf/reader-speec
 import { normalizeKangxiRadicals } from '../../lib/pdf/radicals';
 import {
   captureReaderTextSelection,
+  readerTextPointAt,
   readerTextRange,
   type ReaderPageText,
   type ReaderTextSection,
@@ -22,7 +23,8 @@ import { isFromBackground, type SenderLike } from './selection-toolbar';
 import { useReaderTextVersion } from './useReaderTextVersion';
 
 export type NarrationStatus = 'idle' | 'preparing' | 'playing' | 'paused' | 'complete' | 'error';
-export type NarrationScope = 'whole' | 'selection' | 'range';
+/** `from-selection`: from the start of the selected text to the end of the document. */
+export type NarrationScope = 'whole' | 'selection' | 'from-selection' | 'range';
 
 interface Session {
   version: number;
@@ -34,6 +36,8 @@ interface Session {
   rate: number;
   lang?: string;
   spoke: boolean;
+  /** A clicked word, spoken on its own (a little slower) before the reading goes on from it. */
+  lead?: ReaderTextSection;
 }
 
 interface Utterance {
@@ -45,6 +49,58 @@ interface Utterance {
   result: Promise<'ended' | 'cancelled' | 'error'>;
   hadBoundary: boolean;
   lastWord: ReaderTextSection | null;
+  /** The timer walking the words by estimate while the voice reports no word timing. */
+  estimate?: number;
+}
+
+/** Words spoken per second at rate 1 (an average reading voice), for the estimated walk. */
+const WORDS_PER_SECOND = 2.7;
+
+const WORD_PATTERN = /[\p{L}\p{N}\p{M}'’_-]+/gu;
+
+/** The word at `offset`, or the next word when the offset sits on whitespace. */
+function wordAt(text: string, offset: number): ReaderTextSection | null {
+  for (const match of text.matchAll(WORD_PATTERN)) {
+    if (match.index + match[0].length > offset)
+      return { start: match.index, end: match.index + match[0].length };
+  }
+  return null;
+}
+
+/** How much slower a clicked word is pronounced than the reading around it. */
+const LEAD_RATE = 0.8;
+
+/**
+ * Word-by-word by estimate: a voice that reports no boundaries (most online voices) still moves the
+ * marker word by word, each word getting a share of the chunk's expected time proportional to its
+ * length. A real boundary event takes over as soon as one arrives.
+ */
+function walkWordsByEstimate(
+  active: Utterance,
+  rate: number,
+  paint: (word: ReaderTextSection) => void,
+  stillCurrent: () => boolean,
+): void {
+  const words: ReaderTextSection[] = [];
+  for (const match of active.chunk.text.matchAll(WORD_PATTERN)) {
+    const start = active.chunk.start + match.index;
+    words.push({ start, end: start + match[0].length });
+  }
+  if (words.length === 0) return;
+  const totalMs = (words.length / (WORDS_PER_SECOND * Math.max(0.25, rate))) * 1000;
+  const chars = Math.max(1, active.chunk.end - words[0]!.start);
+  let index = 0;
+  const step = () => {
+    if (active.hadBoundary || !stillCurrent()) return;
+    const word = words[index]!;
+    active.lastWord = word;
+    paint(word);
+    index++;
+    const next = words[index];
+    if (next === undefined) return;
+    active.estimate = window.setTimeout(step, (totalMs * (next.start - word.start)) / chars);
+  };
+  active.estimate = window.setTimeout(step, 120);
 }
 
 interface HighlightPosition {
@@ -61,6 +117,8 @@ export interface ReaderNarration {
   timingUnavailable: boolean;
   error: string | null;
   start(scope: NarrationScope, fromPage: number, toPage: number): Promise<void>;
+  /** Read from a place in the text (a saved highlight) to the end of the document. */
+  startFrom(page: number, offset: number): Promise<void>;
   pause(): void;
   resume(): void;
   stop(): void;
@@ -100,6 +158,7 @@ export function useReaderNarration(
     const current = utterance.current;
     if (!current) return;
     utterance.current = null;
+    window.clearTimeout(current.estimate);
     current.finish('cancelled');
     void readerSpeech.stopSpeaking(current.id);
   }, []);
@@ -137,6 +196,7 @@ export function useReaderNarration(
         const word = narrationWord(current.chunk, event.charIndex, event.length);
         if (!word) return undefined;
         current.hadBoundary = true;
+        window.clearTimeout(current.estimate);
         current.lastWord = word;
         setTimingUnavailable(false);
         const passage = narrationParagraph(current.model, word.start) ?? current.chunk;
@@ -174,7 +234,10 @@ export function useReaderNarration(
         const segment = run.selected?.[run.segment];
         const end = segment ? segment.end : model.text.length;
         const start = segment ? Math.max(run.offset, segment.start) : run.offset;
-        const chunk = nextNarrationChunk(model, start, end);
+        const lead = run.lead;
+        const chunk = lead
+          ? { ...lead, text: model.text.slice(lead.start, lead.end) }
+          : nextNarrationChunk(model, start, end);
         if (!chunk) {
           if (run.selected) {
             run.segment++;
@@ -223,7 +286,7 @@ export function useReaderNarration(
             requestId: id,
             // This compatibility repair preserves UTF-16 offsets used by live word tracking.
             text: normalizeKangxiRadicals(chunk.text),
-            rate: run.rate,
+            rate: lead ? Math.max(TTS_RATES.min, run.rate * LEAD_RATE) : run.rate,
             ...((pageLang ?? run.lang) ? { lang: pageLang ?? run.lang } : {}),
             trackWords: true,
           })
@@ -245,7 +308,20 @@ export function useReaderNarration(
           return;
         }
         setStatus('playing');
-        if (!active.hadBoundary) setTimingUnavailable(true);
+        if (!active.hadBoundary) {
+          setTimingUnavailable(true);
+          walkWordsByEstimate(
+            active,
+            run.rate,
+            (word) =>
+              setPosition({
+                model,
+                passage: narrationParagraph(model, word.start) ?? chunk,
+                word,
+              }),
+            () => valid() && utterance.current === active,
+          );
+        }
         // A missing terminal event must never silently move to the next page.
         const watchdog = window.setTimeout(
           () => {
@@ -256,6 +332,7 @@ export function useReaderNarration(
         );
         const terminal = await result;
         window.clearTimeout(watchdog);
+        window.clearTimeout(active.estimate);
         if (!valid() || utterance.current !== active) return;
         utterance.current = null;
         if (terminal !== 'ended') {
@@ -264,7 +341,9 @@ export function useReaderNarration(
           return;
         }
         if (!active.hadBoundary) setTimingUnavailable(true);
-        run.offset = chunk.end;
+        // After the word alone, the reading starts again from that word.
+        run.offset = lead ? lead.start : chunk.end;
+        if (lead) delete run.lead;
       }
       if (!valid()) return;
       setPosition(null);
@@ -275,8 +354,14 @@ export function useReaderNarration(
     [controller],
   );
 
-  const start = useCallback(
-    async (scope: NarrationScope, fromPage: number, toPage: number) => {
+  const begin = useCallback(
+    async (
+      scope: NarrationScope,
+      fromPage: number,
+      toPage: number,
+      at: { page: number; offset: number } | null,
+      lead?: ReaderTextSection,
+    ) => {
       stop();
       if (!pageCount) return;
       const serialNow = serial.current;
@@ -284,7 +369,7 @@ export function useReaderNarration(
       setTimingUnavailable(false);
       manualHold.current = false;
       let selected: ReaderTextSelection[] | null = null;
-      if (scope === 'selection') {
+      if (scope === 'selection' || scope === 'from-selection') {
         const container = containerRef.current;
         try {
           selected = container
@@ -325,7 +410,16 @@ export function useReaderNarration(
       }
       const preferred = rateChoice.current ?? settings.data.ttsRate;
       setRateState(preferred);
-      const firstPage = selected ? selected[0]!.page : scope === 'range' ? fromPage : 1;
+      // "From the selection": start where it starts, then read on to the end like the whole document.
+      const origin = scope === 'from-selection' ? (selected?.[0] ?? null) : at;
+      if (scope === 'from-selection') selected = null;
+      const firstPage = origin
+        ? origin.page
+        : selected
+          ? selected[0]!.page
+          : scope === 'range'
+            ? fromPage
+            : 1;
       const lastPage = selected
         ? selected[selected.length - 1]!.page
         : scope === 'range'
@@ -335,12 +429,19 @@ export function useReaderNarration(
         version: 0,
         lastPage,
         page: firstPage,
-        offset: selected ? selected[0]!.start : 0,
+        offset: origin
+          ? 'offset' in origin
+            ? origin.offset
+            : origin.start
+          : selected
+            ? selected[0]!.start
+            : 0,
         selected,
         segment: 0,
         rate: preferred,
         ...(settings.data.ttsLang ? { lang: settings.data.ttsLang } : {}),
         spoke: false,
+        ...(lead ? { lead } : {}),
       };
       session.current = run;
       setPage(firstPage);
@@ -348,6 +449,62 @@ export function useReaderNarration(
     },
     [stop, pageCount, containerRef, controller, play],
   );
+
+  const start = useCallback(
+    (scope: NarrationScope, fromPage: number, toPage: number) =>
+      begin(scope, fromPage, toPage, null),
+    [begin],
+  );
+
+  const startFrom = useCallback(
+    (page: number, offset: number) => begin('whole', 1, pageCount, { page, offset }),
+    [begin, pageCount],
+  );
+
+  // While listening, a plain click on a word pronounces it, then restarts the reading from it. Drags (a
+  // selection) are left alone, and the jump waits out a possible double-click, which selects a
+  // word for the toolbar instead.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let pending = 0;
+    const jump = (run: Session, x: number, y: number) => {
+      const point = readerTextPointAt(container, x, y);
+      if (!point) return;
+      void controller
+        .readPageText(point.page)
+        .catch(() => null)
+        .then((model) => {
+          const textRun = model?.runs[point.index];
+          if (!model || !textRun || session.current !== run) return;
+          const word = wordAt(model.text, textRun.start + point.offset);
+          if (!word) return;
+          const last = run.selected ? pageCount : run.lastPage;
+          void begin(
+            'range',
+            point.page,
+            Math.max(point.page, last),
+            { page: point.page, offset: word.start },
+            word,
+          );
+        });
+    };
+    const onClick = (event: MouseEvent) => {
+      window.clearTimeout(pending);
+      const run = session.current;
+      if (!run || event.detail !== 1 || event.button !== 0) return;
+      if (!(event.target instanceof Element) || !event.target.closest('.textLayer')) return;
+      const selection = container.ownerDocument.getSelection();
+      if (selection && !selection.isCollapsed) return;
+      const { clientX, clientY } = event;
+      pending = window.setTimeout(() => jump(run, clientX, clientY), 250);
+    };
+    container.addEventListener('click', onClick);
+    return () => {
+      window.clearTimeout(pending);
+      container.removeEventListener('click', onClick);
+    };
+  }, [begin, containerRef, controller, pageCount]);
 
   const pause = useCallback(() => {
     const run = session.current;
@@ -426,11 +583,8 @@ export function useReaderNarration(
     const word =
       position?.word &&
       readerTextRange(container, position.model, position.word.start, position.word.end);
-    if (passage) {
-      const painted = new Highlight(passage);
-      painted.priority = 1;
-      registry.set('reader-narration-passage', painted);
-    } else registry.delete('reader-narration-passage');
+    // Only the word being spoken is marked: the marker moves word by word, never a whole paragraph.
+    registry.delete('reader-narration-passage');
     if (word) {
       const painted = new Highlight(word);
       painted.priority = 2;
@@ -457,6 +611,7 @@ export function useReaderNarration(
     timingUnavailable,
     error,
     start,
+    startFrom,
     pause,
     resume,
     stop,

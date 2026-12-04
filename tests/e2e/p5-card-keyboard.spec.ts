@@ -63,7 +63,8 @@ test('keyboard only: Explain, Tab through the card, arrow between tabs without a
       await page.keyboard.press('Tab');
       order.push(await card.focused());
     }
-    expect(order).toEqual(['card-close:', 'card-tab:core', 'card-panel:core', 'card-copy:']);
+    // For a word the question box ("Ask about this word") follows the answer, before the footer.
+    expect(order).toEqual(['card-close:', 'card-tab:core', 'card-panel:core', 'card-chat-input:']);
 
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Shift+Tab');

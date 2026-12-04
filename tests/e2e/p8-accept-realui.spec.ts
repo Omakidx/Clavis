@@ -256,9 +256,10 @@ test.describe('journey 1 with the real prompt: Allow, automatic toolbar, keyboar
     await tb(page).waitShown();
     const card = await explainByKeyboard(page);
 
-    // Tab order inside the card: Close, the tab, the answer, Copy, Save word, Open in side panel.
+    // Tab order inside the card: Close, the tab, the answer (with its chat question and Send),
+    // Copy, Save word, Open in side panel.
     const order: Array<string | null | undefined> = [];
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       xdotool('key', 'Tab');
       await page.waitForTimeout(80);
       order.push(await card.focused());
@@ -267,6 +268,8 @@ test.describe('journey 1 with the real prompt: Allow, automatic toolbar, keyboar
       'card-close:',
       'card-tab:core',
       'card-panel:core',
+      'card-chat-input:',
+      'card-chat-send:',
       'card-copy:',
       'card-save:',
       'card-side-panel:',

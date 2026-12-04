@@ -14,11 +14,24 @@ import type {
   ToolbarOptions,
 } from '../../lib/selection/ui-api';
 import { LIMITS } from '../../lib/config/constants';
+
+/** The longest text the library keeps (MAX_SAVED_TEXT_CHARS in lib/contracts/words.ts; not imported: it pulls the schema library). */
+const MAX_SAVED_CHARS = 200;
+/** How long the Save button shows "Couldn't save" before it is a plain Save again. */
+const SAVE_ERROR_MS = 4000;
+
+type SaveWordOutcomeLike = import('../../lib/selection/ui-api').SaveWordOutcome;
 import { t, type MessageKey } from '../../lib/i18n';
 import { isInsideComposed, modalDialogOf } from './mount';
 import { placeToolbar, type Placement, type Viewport } from './position';
 import css from './toolbar.css?inline';
-import type { ButtonName, ListenViewState, ToolbarMode, ToolbarViewProps } from './view';
+import type {
+  ButtonName,
+  ListenViewState,
+  SaveViewState,
+  ToolbarMode,
+  ToolbarViewProps,
+} from './view';
 
 /** Renders the shared toolbar tree with one UI library (Preact in production). */
 export interface ViewRenderer {
@@ -94,6 +107,13 @@ export function createToolbar(
   const win = doc.defaultView ?? window;
   const actions = options.actions ?? {};
   let host: PopoverHost | null = null;
+  // A frame of another origin than the page it sits in cannot save: the background refuses it.
+  let foreignFrame = false;
+  try {
+    foreignFrame = win.top?.location.origin === undefined;
+  } catch {
+    foreignFrame = true;
+  }
   let shadow: ShadowRoot | null = null;
   let panelParent: HTMLElement | null = null;
   let selection: CapturedSelection | null = null;
@@ -106,6 +126,12 @@ export function createToolbar(
   let listenView: ListenViewState = idleListen(false);
   /** The user's choice with the Slow toggle for this selection; undefined = the speed in use. */
   let slowChoice: boolean | undefined;
+  /** The Save button (the word's key once it is saved), reset for every selection. */
+  let saveView: SaveViewState = { status: 'idle' };
+  let savedKey: string | null = null;
+  let saveRun = 0;
+  let saveAbort: AbortController | null = null;
+  let saveTimer: number | undefined;
   let live = '';
   let previousFocus: Element | null = null;
   let visible = false;
@@ -133,6 +159,14 @@ export function createToolbar(
     }
   }
 
+  /** Save is for a word or phrase the library keeps, in a host that can explain, in a frame of the page's origin. */
+  const canSave = (): boolean =>
+    !foreignFrame &&
+    mode === 'actions' &&
+    actions.explain !== undefined &&
+    (selection?.snapshot.kind === 'word' || selection?.snapshot.kind === 'phrase') &&
+    selection.snapshot.text.length <= MAX_SAVED_CHARS;
+
   const props = (): ToolbarViewProps => ({
     mode,
     kind: selection?.snapshot.kind ?? 'word',
@@ -141,6 +175,8 @@ export function createToolbar(
     trimmed,
     busy,
     listen: listenView,
+    save: saveView,
+    savable: canSave(),
     live,
     onAction: handleAction,
   });
@@ -184,7 +220,99 @@ export function createToolbar(
     if (selection === null) return;
     if (name === 'trim') trim(selection);
     else if (name === 'listen') pressListen(selection);
+    else if (name === 'save') pressSave(selection);
     else perform('explain', selection);
+  }
+
+  /** Where the Save button goes back to after a moment (an error is shown, not kept). */
+  function setSave(status: SaveViewState['status'], key: string | null = null): void {
+    win.clearTimeout(saveTimer);
+    saveView = { status };
+    savedKey = status === 'saved' ? key : null;
+    if (status === 'error') {
+      saveTimer = win.setTimeout(() => {
+        if (saveView.status === 'error') setSave('idle');
+      }, SAVE_ERROR_MS);
+    }
+    render();
+  }
+
+  /** Is the word already saved? Asked after the toolbar is on screen, so it never delays it. */
+  function refreshSaved(): void {
+    if (!canSave() || actions.isWordSaved === undefined || selection === null) return;
+    const text = selection.snapshot.text;
+    const id = saveRun;
+    // The saver answers null when nobody does (it never rejects).
+    void actions.isWordSaved(text).then((found) => {
+      if (id === saveRun && visible && found?.saved === true && saveView.status === 'idle') {
+        setSave('saved', found.wordKey);
+      }
+    });
+  }
+
+  /**
+   * Save: look the word up and keep it without opening the card. Saved again = remove it (the card's
+   * toggle). When the host cannot do it quietly, or the disclosure / key needs the card's own UI,
+   * the card opens and saves once its answer has loaded.
+   */
+  function pressSave(current: CapturedSelection): void {
+    if (saveView.status === 'saved') {
+      // Pressed while the bookmark is filled: the word goes (or the save on its way is called off).
+      const key = savedKey;
+      saveRun += 1;
+      const id = saveRun;
+      const pending = saveAbort;
+      saveAbort = null;
+      setSave('idle');
+      if (key === null) {
+        // Still being looked up: cancel it. If it had finished first, `finish` removes the word.
+        pending?.abort();
+        return;
+      }
+      if (actions.unsaveWord === undefined) return;
+      void actions
+        .unsaveWord(key)
+        .catch(() => false)
+        .then((ok) => {
+          if (id !== saveRun || !visible) return;
+          if (ok) announce(t('cardUnsaveAnnounce'));
+          else setSave('saved', key);
+        });
+      return;
+    }
+    const saver = actions.saveWord;
+    if (saver === undefined) {
+      perform('explain', current, true);
+      return;
+    }
+    saveRun += 1;
+    const id = saveRun;
+    const control = new AbortController();
+    saveAbort = control;
+    // The bookmark fills at once; the look-up and save run behind it.
+    setSave('saved');
+    const finish = (outcome: SaveWordOutcomeLike): void => {
+      if (control.signal.aborted && outcome.kind === 'saved') {
+        // Unsaved while the save was on its way, and the save won: take the word out again.
+        void actions.unsaveWord?.(outcome.wordKey).catch(() => false);
+        return;
+      }
+      if (id !== saveRun || !visible || control.signal.aborted) return;
+      saveAbort = null;
+      if (outcome.kind === 'saved') {
+        setSave('saved', outcome.wordKey);
+        announce(t('cardSaveAnnounce'));
+      } else if (outcome.kind === 'needs-card' && selection !== null) {
+        setSave('idle');
+        perform('explain', selection, true);
+      } else {
+        setSave('error');
+        announce(t('toolbarSaveFailed'));
+      }
+    };
+    saver({ snapshot: current.snapshot, signal: control.signal }).then(finish, () =>
+      finish({ kind: 'failed' }),
+    );
   }
 
   /** What a Listen report means for the buttons and the live region (never guessed). */
@@ -275,6 +403,11 @@ export function createToolbar(
     busy = null;
     // A different text: playback of the old one stops and its state is gone.
     cancelRun();
+    saveRun += 1;
+    saveAbort?.abort();
+    saveAbort = null;
+    saveView = { status: 'idle' };
+    savedKey = null;
     listenView = idleListen(listenView.slow);
     const length = next.snapshot.text.length;
     trimmed = { text: next.snapshot.text, length };
@@ -364,6 +497,9 @@ export function createToolbar(
       reposition() {
         if (current()) schedulePosition();
       },
+      savedChanged(saved, wordKey) {
+        if (current()) setSave(saved ? 'saved' : 'idle', saved ? wordKey : null);
+      },
       close() {
         if (!current()) return;
         const hadFocus = (shadow?.activeElement ?? null) !== null;
@@ -381,7 +517,7 @@ export function createToolbar(
     };
   }
 
-  function perform(name: 'explain', current: CapturedSelection): void {
+  function perform(name: 'explain', current: CapturedSelection, autoSave = false): void {
     // Uses the snapshot captured at selection end, not the live (maybe collapsed) selection.
     const { snapshot, overLimit } = current;
     // Pressing Explain again supersedes the previous explain run; Listen keeps playing.
@@ -402,6 +538,7 @@ export function createToolbar(
         overLimit,
         signal: control.signal,
         surface: createSurface(id, text, keyboard),
+        ...(autoSave ? { autoSave: true } : {}),
       });
     } catch {
       result = Promise.reject(new Error('action failed'));
@@ -687,6 +824,12 @@ export function createToolbar(
   }
 
   function reset(): void {
+    saveRun += 1;
+    saveAbort?.abort();
+    saveAbort = null;
+    win.clearTimeout(saveTimer);
+    saveView = { status: 'idle' };
+    savedKey = null;
     card = null;
     trimmed = null;
     busy = null;
@@ -704,6 +847,7 @@ export function createToolbar(
     reset();
     mode = next.overLimit ? 'too-long' : 'actions';
     open();
+    refreshSaved();
     if (next.overLimit) {
       announce(t('toolbarTooLongLive', LIMITS.maxSelectionChars.toLocaleString()));
     }

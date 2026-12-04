@@ -109,7 +109,7 @@ export function dumpDb(page: Page): Promise<Record<string, Record<string, unknow
   return page.evaluate(
     () =>
       new Promise<Record<string, Record<string, unknown>[]>>((resolve, reject) => {
-        const open = indexedDB.open('clavis-data', 1);
+        const open = indexedDB.open('clavis-data');
         open.onupgradeneeded = () => open.transaction?.abort();
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {

@@ -207,3 +207,20 @@ describe('createBackend', () => {
     expect(await createBackend(send).openSettings('key')).toBe(false);
   });
 });
+
+describe('the card chat in a private window (I-1)', () => {
+  it('is not offered, and is offered in a normal window', async () => {
+    const { createBackend } = await import('../../../components/explanation/backend');
+    const { browser } = await import('wxt/browser');
+    const extension = browser.extension as unknown as { inIncognitoContext?: boolean };
+    const before = extension.inIncognitoContext ?? false;
+    try {
+      extension.inIncognitoContext = true;
+      expect(createBackend(() => Promise.resolve(undefined)).chat).toBeUndefined();
+      extension.inIncognitoContext = false;
+      expect(createBackend(() => Promise.resolve(undefined)).chat).toBeDefined();
+    } finally {
+      extension.inIncognitoContext = before;
+    }
+  });
+});

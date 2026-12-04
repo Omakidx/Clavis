@@ -49,7 +49,7 @@ describe('popup account row (accounts on)', () => {
   it('signed out: "Sign in to sync" with the consent line, and it starts the sign-in', async () => {
     const { user, sent } = setup(false);
     const button = await screen.findByTestId('popup-account-sign-in');
-    expect(screen.getByText(/adds this device's saved words/)).toBeVisible();
+    expect(screen.getByText(/Syncs your saved words/)).toBeVisible();
     await user.click(button);
     await waitFor(() => expect(sent).toContain('ACCOUNT_SIGN_IN'));
   });

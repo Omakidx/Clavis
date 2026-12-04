@@ -242,6 +242,23 @@ export class PdfReaderController {
     return true;
   }
 
+  /**
+   * Page 1 as a small image for the library cover, or null (best effort: never throws). The
+   * drawing code is loaded on demand; only a document that is open (and unlocked) has one.
+   */
+  async renderCover(): Promise<import('./cover').CoverImage | null> {
+    const doc = this.#doc;
+    if (!doc) return null;
+    const token = this.#token;
+    try {
+      const { renderCover } = await import('./cover');
+      const cover = await renderCover(doc);
+      return token === this.#token ? cover : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Text is loaded on demand, independently of rendered canvases. Keep at most three pages. */
   readPageText(page: number): Promise<ReaderPageText | null> {
     const doc = this.#doc;

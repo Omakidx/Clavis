@@ -274,7 +274,8 @@ test.describe('toolbar behaviour', () => {
         SEL.toolbar,
         `function () { return Array.from(this.children, (c) => c.tagName + ':' + c.getAttribute('type')); }`,
       );
-      expect(tags).toEqual(['BUTTON:button', 'BUTTON:button', 'BUTTON:button']);
+      // Lookup, Save, Speak and the speed toggle: native buttons, nothing else.
+      expect(tags).toEqual(['BUTTON:button', 'BUTTON:button', 'BUTTON:button', 'BUTTON:button']);
     } finally {
       await dispose();
     }

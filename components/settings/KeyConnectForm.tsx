@@ -208,7 +208,7 @@ export function KeyConnectForm({ onConnect, busy, onOutcome }: KeyConnectFormPro
         <div className="clavis-input-row">
           <input
             id={inputId}
-            className="clavis-input"
+            className="clavis-input clavis-input--pill"
             type={shown ? 'text' : 'password'}
             ref={inputRef}
             onChange={(event) => {

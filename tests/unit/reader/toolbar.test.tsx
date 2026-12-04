@@ -58,7 +58,6 @@ describe('<ReaderToolbar>', () => {
       'readerNextPage',
       'readerZoomOut',
       'readerZoomIn',
-      'readerFitWidth',
       'readerFindToggle',
     ]) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
@@ -127,8 +126,8 @@ describe('<ReaderToolbar>', () => {
     expect(controller.setZoom).toHaveBeenCalledWith(1.5);
     await user.selectOptions(screen.getByTestId('zoom-select'), 'page-width');
     expect(controller.fitWidth).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByTestId('fit-width'));
-    expect(controller.fitWidth).toHaveBeenCalledTimes(2);
+    // Fit width lives in the zoom menu only: no separate button in the tool pill.
+    expect(screen.queryByTestId('fit-width')).toBeNull();
   });
 
   it('shows a level between presets as its own percentage, and a preset as selected', () => {

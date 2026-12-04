@@ -37,6 +37,7 @@
   --space-6: 32px;
   --radius: 12px;
   --radius-lg: 20px;
+  --radius-field: 8px; /* text inputs, selects and the open select list */
   --target: 40px; /* minimum interactive height: 40px, above the 24px WCAG 2.2 floor */
   --ring-width: 3px;
   --ring-offset: 2px;

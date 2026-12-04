@@ -59,6 +59,12 @@ export interface ClassifiedSender {
   tabTitle?: string;
   /** The sender's tab is in an incognito window (browser-reported). */
   tabIncognito?: boolean;
+  /**
+   * The origin of the sender's FRAME as the browser reports it (`sender.origin`: for an
+   * about:blank or srcdoc frame, the origin it inherited), else the origin of its own url. A
+   * cross-origin iframe inside a page is a content sender whose frame origin is not the tab's.
+   */
+  frameOrigin?: string;
 }
 
 /** The fields of `runtime.MessageSender` that classification reads. */
@@ -163,5 +169,13 @@ export function classifySender(sender: SenderLike, identity: SenderIdentity): Cl
   const origin = parseUrl(sender.origin);
   if (origin !== undefined && ownsUrl(own, origin)) return unknown;
   if (tabId === undefined || !isWebPageUrl(url)) return unknown;
-  return { kind: 'content', ...located };
+  const frameOrigin = webOriginOf(origin) ?? webOriginOf(url);
+  return { kind: 'content', ...located, ...(frameOrigin === undefined ? {} : { frameOrigin }) };
+}
+
+/** `https://host:port` of an http(s) url, else undefined (opaque and non-web origins have none). */
+function webOriginOf(url: URL | undefined): string | undefined {
+  return url !== undefined && (url.protocol === 'http:' || url.protocol === 'https:')
+    ? url.origin
+    : undefined;
 }

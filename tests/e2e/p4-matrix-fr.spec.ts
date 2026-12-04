@@ -915,7 +915,12 @@ test.describe('FR-013 Listen, Slow and Explain, by mouse and by keyboard', () =>
         'dblclick',
       );
       expect(await expectShown(page)).toBe(true);
-      expect(await buttonNames(page)).toEqual(['Lookup', 'Speak', 'Slower speech, 0.75×']);
+      expect(await buttonNames(page)).toEqual([
+        'Lookup',
+        'Save word',
+        'Speak',
+        'Slower speech, 0.75×',
+      ]);
       for (const action of ['listen', 'slow', 'explain'] as const) {
         expect(await toolbar(page).isShown(actionSelector(action)), action).toBe(true);
       }
@@ -974,7 +979,9 @@ test.describe('FR-013 Listen, Slow and Explain, by mouse and by keyboard', () =>
       expect(reply?.shown).toBe(true);
       expect(await toolbar(page).focusedAction(), 'focus moved into the toolbar').toBe('explain');
       await page.keyboard.press('ArrowRight');
-      expect(await toolbar(page).focusedAction(), 'Lookup, then Speak').toBe('listen');
+      expect(await toolbar(page).focusedAction(), 'Lookup, then Save').toBe('save');
+      await page.keyboard.press('ArrowRight');
+      expect(await toolbar(page).focusedAction(), 'then Speak').toBe('listen');
       await page.keyboard.press('ArrowRight');
       expect(await toolbar(page).focusedAction(), 'then speed').toBe('slow');
       await page.keyboard.press('Space');
@@ -1005,7 +1012,9 @@ test.describe('FR-013 Listen, Slow and Explain, by mouse and by keyboard', () =>
       await waitFor(async () => (await toolbar(page).focusedAction()) === 'explain', 2000, 40);
       expect(await toolbar(page).focusedAction(), 'Close returns focus to Explain').toBe('explain');
       expect(await toolbar(page).isShown(SEL.card), 'the card is gone').toBe(false);
-      // The toolbar keyboard model still works: ArrowRight to Speak, Space activates it.
+      // The toolbar keyboard model still works: ArrowRight past Save to Speak, Space activates it.
+      await page.keyboard.press('ArrowRight');
+      expect(await toolbar(page).focusedAction()).toBe('save');
       await page.keyboard.press('ArrowRight');
       expect(await toolbar(page).focusedAction()).toBe('listen');
       await page.keyboard.press('Space');
@@ -1224,7 +1233,7 @@ test.describe('FR-016 accessibility: roles, labels, focus, motion, automated che
       );
       expect(info?.role).toBe('toolbar');
       expect((info?.label ?? '').length).toBeGreaterThan(3);
-      expect(info?.buttons.map((b) => b.name)).toEqual(['Lookup', 'Speak', '0.75×']);
+      expect(info?.buttons.map((b) => b.name)).toEqual(['Lookup', 'Save', 'Speak', '0.75×']);
       await clickAction(page, 'explain');
       const status = await toolbar(page).evalIn<string | null>(
         SEL.card,
@@ -1491,6 +1500,7 @@ test.describe('Selection constraints: 2,000 characters, "Selection too long", tr
       // Nothing was sent: the trimmed text is shown first, the user still has to act.
       expect(harness.groqRequests.length).toBe(requestsBefore);
       expect(await readMode(page), 'the actions come back for the trimmed text').toBe('actions');
+      // A 2,000-character passage is not a word to save: no Save here.
       expect(await buttonNames(page)).toEqual(['Lookup', 'Speak', 'Slower speech, 0.75×']);
       await clickAction(page, 'explain');
       expect((await readCardText(page)) ?? '').toBe(trimmed.slice(0, 200));

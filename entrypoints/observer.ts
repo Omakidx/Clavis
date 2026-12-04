@@ -1,3 +1,4 @@
+import { createWordSaver } from '../lib/selection/save-word';
 import { loadToolbar } from '../lib/selection/toolbar-loader';
 import { t } from '../lib/i18n';
 import { createSelectionController } from '../lib/selection/controller';
@@ -53,6 +54,7 @@ export default defineUnlistedScript({
         await card.present(context);
       },
       // A trim makes a new snapshot: the old selection's explanation is not wanted any more.
+      ...createWordSaver(),
       trim: () => loadedExplainCard()?.dismiss(),
       dismiss: (context) => loadedExplainCard()?.dismiss(context.snapshot.selectionId),
     };

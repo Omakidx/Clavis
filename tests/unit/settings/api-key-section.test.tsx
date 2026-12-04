@@ -164,7 +164,7 @@ describe('API key section', () => {
     setup({ key: { value: FAKE_KEY, storage: 'session' }, groq: 'valid' }, true);
     const facts = await screen.findByTestId('key-facts');
     expect(within(facts).getByText('Working')).toBeVisible();
-    expect(within(facts).getByText('Ending in 9876')).toBeVisible();
+    expect(facts).toHaveTextContent('Ending in 9876');
     expect(within(facts).getByText(/Only for this session/)).toBeVisible();
     expect(within(facts).queryByText('Never')).toBeNull();
     expect(document.body.textContent).not.toContain(FAKE_KEY);
@@ -236,7 +236,7 @@ describe('API key section', () => {
     expect(await screen.findByText(/Groq accepted your key ending in 5555/)).toBeVisible();
     expect(backend.state.key).toEqual({ value: 'gsk_TESTnewkeyvalue5555', storage: 'session' });
     expect(document.body.textContent).not.toContain('gsk_TESTnewkeyvalue5555');
-    expect(within(screen.getByTestId('key-facts')).getByText('Ending in 5555')).toBeVisible();
+    expect(screen.getByTestId('key-facts')).toHaveTextContent('Ending in 5555');
   });
 
   it('shows an actionable message when the background is unreachable', async () => {

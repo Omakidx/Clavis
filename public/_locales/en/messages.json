@@ -151,6 +151,38 @@
     "message": "Speak",
     "description": "Toolbar button that reads the selected text aloud; called Listen in the privacy disclosure."
   },
+  "toolbarSave": {
+    "message": "Save",
+    "description": "Short label of the toolbar button that looks the selected word up and saves it to the library. Its accessible name is Save word."
+  },
+  "cardChatStopped": {
+    "message": "Stopped. Ask again when the explanation has loaded.",
+    "description": "Shown in the card's chat when the question was stopped, by Stop or because the card asked for another explanation tab."
+  },
+  "cardChatWait": {
+    "message": "Wait for the explanation to load, then ask.",
+    "description": "Note under the card's question box while a tab of the card is still loading."
+  },
+  "cardChatNotSaved": {
+    "message": "The word could not be saved, so the question was not sent.",
+    "description": "Shown in the card's chat when saving the word (needed to keep the chat) failed."
+  },
+  "cardChatDisclosure": {
+    "message": "Look the word up again to confirm sending it to Groq.",
+    "description": "Shown in the card's chat if the one-time Groq confirmation is somehow still owed."
+  },
+  "cardChatSavesNote": {
+    "message": "Asking saves this word and keeps the chat in your library.",
+    "description": "Small note under the card's question box."
+  },
+  "toolbarSaveFailed": {
+    "message": "Couldn't save",
+    "description": "Label of the toolbar Save button for a few seconds after saving failed."
+  },
+  "toolbarSaveHint": {
+    "message": "Save this word to your library",
+    "description": "Tooltip of the toolbar Save button: it opens the explanation and saves the word once the meaning has loaded."
+  },
   "toolbarExplain": {
     "message": "Lookup",
     "description": "Toolbar button that explains the selected text; called Explain in the privacy disclosure."
@@ -260,15 +292,15 @@
     "description": "Large button in the reader's empty state that opens the file picker (the toolbar's Open PDF button does the same)."
   },
   "readerEmptyBody": {
-    "message": "Listen to the whole document, read a selected section, and save color highlights as you go. Select a word for Lookup, just like on a web page. Local voices keep spoken text on this device; online voices send it to their voice service. Lookup sends only your selection and nearby context to Groq.",
+    "message": "Listen to the document, look up words, and save highlights. Lookup sends only your selection and nearby context to Groq; online voices send spoken text to their voice service.",
     "description": "Reader empty-state paragraph that says what the reader is for and what leaves the device."
   },
   "readerEmptyChrome": {
-    "message": "Chrome's built-in PDF viewer can't show Clavis. If a PDF opened there, download it and open it here, or drag the file onto this page.",
+    "message": "Chrome's own PDF viewer can't show Clavis: download the PDF and open it here.",
     "description": "Reader empty-state note explaining why PDFs must be opened in the Clavis reader rather than Chrome's own viewer."
   },
   "readerShortcutsHint": {
-    "message": "Keyboard: N and P (or J and K) change page, + and − zoom, PageUp and PageDown scroll, Ctrl+F finds text.",
+    "message": "N and P change page, + and \u2212 zoom, Ctrl+F finds text.",
     "description": "Reader empty-state line listing the keyboard shortcuts. Keep the key names as written."
   },
   "readerDocTitle": {
@@ -304,7 +336,7 @@
     "placeholders": { "PERCENT": { "content": "$1" } }
   },
   "readerEmptyHint": {
-    "message": "Choose a PDF from this computer, or drop one anywhere on this page. The file stays on your device.",
+    "message": "Or drop a PDF anywhere on this page. The file stays on your device.",
     "description": "Reader empty-state line under the Open PDF button; it also names the drag-and-drop target."
   },
   "readerDropActive": {
@@ -981,9 +1013,15 @@
     "message": "Clavis connection diagnostics\nHTTP: $STATUS$\nUnauthenticated comparison: $PROBE$\n403 category: $REASON$",
     "description": "Fixed clipboard report. Contains only numeric HTTP status and allowlisted categories, never key or provider text.",
     "placeholders": {
-      "STATUS": { "content": "$1" },
-      "PROBE": { "content": "$2" },
-      "REASON": { "content": "$3" }
+      "STATUS": {
+        "content": "$1"
+      },
+      "PROBE": {
+        "content": "$2"
+      },
+      "REASON": {
+        "content": "$3"
+      }
     }
   },
   "cardErrHttpTitle": {
@@ -2141,7 +2179,7 @@
     "description": "PDF reader listening and highlighting interface."
   },
   "readerListenTimingUnavailable": {
-    "message": "Word timing has not been reported yet. The current passage is highlighted.",
+    "message": "This voice reports no word timing; the marker follows the words by estimate.",
     "description": "PDF reader listening and highlighting interface."
   },
   "readerListenErrorDetail": {
@@ -2163,6 +2201,33 @@
   "readerListenFollowHint": {
     "message": "Keep the spoken passage in view",
     "description": "PDF reader listening and highlighting interface."
+  },
+  "readerListenFromSelection": {
+    "message": "From the selected text",
+    "description": "Listen scope: start reading aloud at the selected text and continue to the end of the document"
+  },
+  "readerHighlightListen": {
+    "message": "Read aloud from the highlight on page $PAGE$",
+    "description": "Accessible name of the play button on one highlight in the Highlights panel",
+    "placeholders": { "page": { "content": "$1" } }
+  },
+  "readerHighlightListenShort": {
+    "message": "Read aloud from here",
+    "description": "Tooltip of the play button on one highlight in the Highlights panel"
+  },
+  "readerHighlightLookup": {
+    "message": "Look up",
+    "description": "Highlights panel: button that selects the highlighted words in the PDF and opens the explanation card for them"
+  },
+  "readerHighlightLookupLabel": {
+    "message": "Look up \"$TEXT$\"",
+    "description": "Accessible name of the Look up button for one highlight",
+    "placeholders": { "text": { "content": "$1" } }
+  },
+  "readerHighlightGoTo": {
+    "message": "Go to the highlight on page $PAGE$",
+    "description": "Accessible name of a highlight entry; activating it scrolls the PDF to that highlight",
+    "placeholders": { "page": { "content": "$1" } }
   },
   "readerHighlightsTitle": {
     "message": "Highlights",
@@ -2359,7 +2424,7 @@
     }
   },
   "readerContinueHint": {
-    "message": "Clavis keeps only where you stopped, never the PDF itself. Choose the same file to continue.",
+    "message": "Clavis keeps only where you stopped, never the PDF. Choose the same file to continue.",
     "description": "Explains the list of recently read PDFs in the reader's empty state."
   },
   "libraryDocUntitled": {
@@ -2788,7 +2853,11 @@
   },
   "accountMergeNotice": {
     "message": "Signing in adds this device's saved words, highlights and reading progress to your account. Your Groq API key is never synced or sent to Clavis.",
-    "description": "Consent notice shown next to the Sign in button (Settings and popup)."
+    "description": "Consent notice shown next to the Sign in button in Settings."
+  },
+  "popupSyncHint": {
+    "message": "Syncs your saved words, highlights and reading progress. Your Groq key stays on this device.",
+    "description": "Short note under the popup's Sign in to sync button: what sync copies, and that the API key is not synced."
   },
   "accountSignIn": {
     "message": "Sign in with Google",
@@ -3066,5 +3135,92 @@
         "content": "$2"
       }
     }
+  },
+  "libraryFilterLabel": {
+    "message": "Filter by source",
+    "description": "Accessible name of the source filter on the saved words list."
+  },
+  "libraryFilterAll": {
+    "message": "All",
+    "description": "Source filter on the saved words list: every word."
+  },
+  "libraryFilterWeb": {
+    "message": "Web pages",
+    "description": "Source filter on the saved words list: words saved from web pages."
+  },
+  "libraryFilterPdf": {
+    "message": "PDFs",
+    "description": "Source filter on the saved words list: words saved from PDFs."
+  },
+  "libraryChipWeb": {
+    "message": "Web page",
+    "description": "Small label on a saved word saved from a web page."
+  },
+  "libraryChipPdf": {
+    "message": "PDF",
+    "description": "Small label on a saved word saved from a PDF."
+  },
+  "libraryCardChat": {
+    "message": "$ARG1$ chat messages",
+    "description": "Hidden text on a saved word card that has a chat. {1} is the number of messages.",
+    "placeholders": {
+      "ARG1": {
+        "content": "$1"
+      }
+    }
+  },
+  "libraryBack": {
+    "message": "Back to all words",
+    "description": "Button in the saved word view that closes it and returns to the list."
+  },
+  "libraryDocProgressLabel": {
+    "message": "Reading progress",
+    "description": "Accessible name of the reading progress bar of a PDF in the library."
+  },
+  "libraryPronounce": {
+    "message": "Pronounce $ARG1$",
+    "description": "Accessible name of the speaker button on a saved word. {1} is the word.",
+    "placeholders": { "ARG1": { "content": "$1" } }
+  },
+  "libraryDateLabel": {
+    "message": "Saved date",
+    "description": "Accessible name of the saved-date filter on the saved words list."
+  },
+  "libraryDateAny": {
+    "message": "Any time",
+    "description": "Saved-date filter: no limit."
+  },
+  "libraryDateToday": {
+    "message": "Today",
+    "description": "Saved-date filter: words saved today."
+  },
+  "libraryDateWeek": {
+    "message": "Last 7 days",
+    "description": "Saved-date filter: words saved in the last 7 days."
+  },
+  "libraryDateMonth": {
+    "message": "Last 30 days",
+    "description": "Saved-date filter: words saved in the last 30 days."
+  },
+  "libraryDateYear": {
+    "message": "This year",
+    "description": "Saved-date filter: words saved since 1 January."
+  },
+  "libraryWordsNoMatchFilters": {
+    "message": "No saved words match these filters.",
+    "description": "Shown when the source or date filter finds nothing and the search box is empty."
+  },
+  "libraryWordsNoMatchQueryFilters": {
+    "message": "No saved word matches \"$ARG1$\" with these filters.",
+    "description": "Shown when the search and the source or date filter together find nothing. {1} is what the user typed.",
+    "placeholders": { "ARG1": { "content": "$1" } }
+  },
+  "libraryAccountNote": {
+    "message": "Also saved to your account.",
+    "description": "Library header note when signed in: the library syncs to the account. A sync time follows it."
+  },
+  "librarySignInLink": {
+    "message": "Sign in to sync",
+    "description": "Link in the library header note (signed out) that opens Settings > Account."
   }
 }

@@ -1,6 +1,6 @@
 # Clavis privacy policy
 
-**Effective date:** 2026-11-28  
+**Effective date:** 2026-11-29  
 **Publisher:** Omakidx · **Contact:** awwalm513@gmail.com
 
 Clavis is a Chrome extension that helps you understand and pronounce text you select on websites and in PDFs you open in Clavis. It can also keep a library of words you save. This policy explains what data Clavis handles, where it goes, and how to delete it. It covers the Clavis extension and the Clavis web dashboard at `https://clavis-api-production.up.railway.app`.
@@ -9,7 +9,7 @@ Clavis is a Chrome extension that helps you understand and pronounce text you se
 
 - **You do not need an account.** If you never sign in, Clavis **does not contact any server of the publisher's**: the publisher does not receive, store or sell your data, and everything Clavis saves stays in your Chrome profile.
 - **An account is optional.** If you sign in with Google, Clavis stores your saved words, chats, reading progress, highlight positions and any PDFs you choose to save on a server run by the publisher, so they follow you across devices and appear in the web dashboard.
-- When you ask for an explanation, or send a chat message about a saved word, the text involved goes to **Groq**, the AI provider, using **your own** Groq API key. Selecting text alone sends nothing. **Your Groq key is never sent to Clavis's server.**
+- When you ask for an explanation, save a word from the toolbar, or send a chat message about a saved word, the text involved goes to **Groq**, the AI provider, using **your own** Groq API key. Selecting text alone sends nothing. **Your Groq key is never sent to Clavis's server.**
 - The Clavis server **never calls an AI provider**, does not sell your data, and shows no ads.
 - **Listen** sends nothing to Groq. Automatic tries a matching on-device voice first, then a matching online voice if no local voice is available or can start. Online voices send the spoken text to their provider, including text from a PDF document or section you ask to hear.
 - PDFs you open in Clavis are read inside your browser. A PDF is uploaded only if you are signed in and choose **Save to account**.
@@ -20,13 +20,13 @@ Clavis is a Chrome extension that helps you understand and pronounce text you se
 | Data | When | Where it goes |
 | --- | --- | --- |
 | Text you select on a website or in a PDF | When you select it | Stays on your device. Used to show the Clavis toolbar. |
-| Selected text, up to 1,000 characters of nearby text and a few settings (see [What Groq receives](#what-groq-receives)) | Only when you ask for an explanation | Sent over HTTPS to Groq with your API key, to generate the explanation. |
+| Selected text, up to 1,000 characters of nearby text and a few settings (see [What Groq receives](#what-groq-receives)) | Only when you ask for an explanation or click **Save** in the toolbar | Sent over HTTPS to Groq with your API key, to generate the explanation. |
 | Selected text, translated output, or PDF document/range text you ask to hear | When you click **Listen**, the speaker beside a translation, or **Play** in the PDF reader | Passed to a speech engine on your computer (Chrome's text-to-speech or your system voices). Not sent to Groq. Automatic tries a matching on-device voice first, then a matching online voice if no local voice is available or can start. You can also choose a specific voice in Settings → Voice. When an online voice is used, the spoken text is sent to that voice's provider (for example Google) to be spoken, under that provider's terms; Settings identifies online voices and explains the automatic fallback. Translation pronunciation adds no visible status label; PDF narration shows playback controls and follows the spoken passage. Your operating system's speech engine may have its own data practices. |
 | Your Groq API key | When you enter it | Stored in Chrome's extension storage on your device, either until you remove it or only while Chrome keeps the session, as you choose. Sent only to Groq, in the request header. Never sent to Clavis's server and never synced. |
-| Words you save, with their meaning, nearby text, source page address and title (see [Saved words, chats and reading data](#saved-words-chats-and-reading-data)) | When you click **Save** | Stored on your device. Also on the Clavis server if you are signed in. |
-| Chat messages about a saved word | When you send one from the Clavis library | Your message, the word, its saved meaning, its saved context and recent messages go to Groq with your key. Stored on your device, and on the Clavis server if you are signed in. |
+| Words you save, with their meaning, nearby text, source page address and title (see [Saved words, chats and reading data](#saved-words-chats-and-reading-data)) | When you click **Save**, or ask a question about a word in the explanation card | Stored on your device. Also on the Clavis server if you are signed in. |
+| Chat messages about a saved word | When you send one from the Clavis library or the explanation card | Your message, the word, its saved meaning, its saved context and recent messages go to Groq with your key. Stored on your device, and on the Clavis server if you are signed in. |
 | PDF reading progress and highlights | While you read a PDF in Clavis | Stored on your device. Also on the Clavis server if you are signed in. |
-| PDF files you open | When you open them | Read in your browser's memory and released when you close the reader. Uploaded only if you are signed in and choose **Save to account**. |
+| PDF files you open | When you open them | Read in your browser's memory and released when you close the reader. A small picture of page 1 is kept on your device as the cover in your library (see [What Clavis stores on your device](#what-clavis-stores-on-your-device)). Uploaded only if you are signed in and choose **Save to account**. |
 | Your Google account email address, name and identifier | When you sign in | Sent to and stored on the Clavis server. |
 | Settings and setup state (see [What Clavis stores on your device](#what-clavis-stores-on-your-device)) | When you change them | Stored in Chrome's extension storage on your device. Not synced. |
 
@@ -40,7 +40,8 @@ Clavis asks Groq for an explanation in these cases:
 - You open another explanation tab in the card or in the side panel (Roots, Related words, Simplify or Translate). Each one is a separate request.
 - You right-click selected text and choose **Explain with Clavis**.
 - You click the Clavis icon and choose **Explain on this page**.
-- You send a chat message about a saved word in the Clavis library.
+- You click **Save** on a word in the toolbar. Clavis looks the word up (the same request as **Explain**) so it can store its meaning.
+- You send a chat message about a saved word, in the Clavis library or in the explanation card. Asking a question in the card saves the word first if it is not saved yet.
 
 Each request goes from Clavis's background worker to `https://api.groq.com` and contains:
 
@@ -52,7 +53,7 @@ Each request goes from Clavis's background worker to `https://api.groq.com` and 
 - the name of the AI model you chose;
 - fixed instructions written by Clavis, and your Groq API key in the request header.
 
-A request for a chat message instead contains your question (at most 2,000 characters), the saved word, its saved meaning and nearby text, and up to the last 20 messages of that chat (at most 12,000 characters), with the same instructions, model name and key header.
+A request for a chat message instead contains your question (at most 2,000 characters), the saved word, its saved meaning and nearby text, and the earlier messages of the conversation you are having (at most the last 20, and at most 12,000 characters). When you ask in the library, that is the word's saved chat. When you ask in the explanation card, only the messages you sent from that card since you opened it are included, not older saved chat; the new question and answer are still stored with the word. The request also carries the same instructions, model name and key header.
 
 A request does not contain the page address, page title, cookies, other page content, or the PDF file. Groq also sees the IP address the request comes from, as any web service does.
 
@@ -68,7 +69,7 @@ These features work without an account. They are stored on your device first.
 
 - **Saved words.** When you click **Save** on a word or phrase (up to 200 characters), Clavis keeps the text, the language if known, the meaning shown in the card (title, summary, contextual meaning, definition, examples, caution note and the model name), up to 1,000 characters of the nearby text, and where you read it. For a webpage that is the address of the page, reduced to its origin and path (the query string and fragment are dropped), and the page title. If you saved it from an incognito window, the address and title are not kept. For a PDF it is the PDF's title, the page number and the PDF's SHA-256 content hash.
 - **Chats.** Messages you send about a saved word and the answers you received, with the model's name and the time. Up to 200 messages per word.
-- **PDF reading data.** For each PDF you open in Clavis: its SHA-256 content hash, its title (the file name without `.pdf`), its page count and size, the page and position where you stopped reading, and your highlights (each mark's random ID, page number, text offsets, color and creation time). Highlight text, PDF contents and the file name are not stored. Up to 200 marks per PDF across 2,000 PDFs.
+- **PDF reading data.** For each PDF you open in Clavis: its SHA-256 content hash, its title (the file name without `.pdf`), its page count and size, the page and position where you stopped reading, and your highlights (each mark's random ID, page number, text offsets, color and creation time). Highlight text, PDF contents and the file name are not stored, apart from the page-1 cover picture kept on your device only (see [What Clavis stores on your device](#what-clavis-stores-on-your-device)). Up to 200 marks per PDF across 2,000 PDFs.
 
 On your device these live in the extension's IndexedDB database, which websites cannot read. They stay until you delete them, clear all Clavis data, sign out without keeping a copy (see below) or uninstall Clavis. Signed out, the library can export your saved words and chats as a JSON file.
 
@@ -141,6 +142,7 @@ Clavis keeps this on your device in Chrome's extension storage and its IndexedDB
 - **Your Groq API key.**
 - **Saved words, chats and PDF reading data,** as described in [Saved words, chats and reading data](#saved-words-chats-and-reading-data).
 - **If you are signed in:** your account's email address and name, your session tokens, and sync bookkeeping (which account this device is bound to, how far it has synced, a random device identifier).
+- **PDF cover pictures:** a small image of page 1 (about 240 pixels wide) of each PDF you open in the Clavis reader, shown as its cover in the library. Covers stay on this device: they are never synced, uploaded or included in an export. A cover is deleted when you remove the PDF from your library, when you sign out without keeping a copy, or when you use **Clear all data**.
 - **A short-lived copy of a PDF** while one is being uploaded to or opened from your account. It is deleted as soon as the transfer ends and in any case after 10 minutes.
 - **Model capability notes:** which request options your chosen model accepted. Clavis keeps these in memory-based session storage, so they last only for the browser session.
 

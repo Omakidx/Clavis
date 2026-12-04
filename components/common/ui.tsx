@@ -3,7 +3,7 @@ import type { ComponentPropsWithRef, ReactNode, RefObject } from 'react';
 import type { ClientError } from '../../lib/ui-client/errors';
 import { t } from '../../lib/i18n';
 
-type ButtonVariant = 'default' | 'primary' | 'danger' | 'link';
+type ButtonVariant = 'default' | 'primary' | 'danger' | 'info' | 'link';
 
 interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: ButtonVariant;
@@ -13,6 +13,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   default: '',
   primary: ' clavis-button--primary',
   danger: ' clavis-button--danger',
+  info: ' clavis-button--info',
   link: ' clavis-button--link',
 };
 

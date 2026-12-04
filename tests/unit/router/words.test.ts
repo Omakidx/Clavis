@@ -64,7 +64,9 @@ describe('SAVE_WORD sender rules', () => {
     const reply = (await h.call(message, sender)) as { ok: boolean; data: { wordKey: string } };
     expect(reply.ok).toBe(true);
     expect(reply.data.wordKey).toBe(await wordKey('bank'));
-    expect(await h.call({ v: 1, type: 'GET_WORD_SAVED', text: 'BANK ' }, sender)).toMatchObject({
+    expect(
+      await h.call({ v: 1, type: 'GET_WORD_SAVED', wordKey: await wordKey('BANK ') }, sender),
+    ).toMatchObject({
       ok: true,
       data: { saved: true, wordKey: reply.data.wordKey },
     });
@@ -74,7 +76,9 @@ describe('SAVE_WORD sender rules', () => {
       ok: true,
       data: { removed: true },
     });
-    expect(await h.call({ v: 1, type: 'GET_WORD_SAVED', text: 'bank' }, sender)).toMatchObject({
+    expect(
+      await h.call({ v: 1, type: 'GET_WORD_SAVED', wordKey: reply.data.wordKey }, sender),
+    ).toMatchObject({
       data: { saved: false },
     });
   });
@@ -88,9 +92,9 @@ describe('SAVE_WORD sender rules', () => {
   ])('refuses all three routes from %s and saves nothing', async (_name, sender) => {
     expect(await h.call(save(), sender)).toMatchObject(INVALID);
     expect(await h.call({ v: 1, type: 'UNSAVE_WORD', wordKey: FP }, sender)).toMatchObject(INVALID);
-    expect(await h.call({ v: 1, type: 'GET_WORD_SAVED', text: 'bank' }, sender)).toMatchObject(
-      INVALID,
-    );
+    expect(
+      await h.call({ v: 1, type: 'GET_WORD_SAVED', wordKey: await wordKey('bank') }, sender),
+    ).toMatchObject(INVALID);
     expect(await listWords()).toEqual([]);
   });
 
@@ -121,7 +125,7 @@ describe('SAVE_WORD source derivation (never from the payload for webpages)', ()
 
   it("takes a content script's source from sender.tab, reduced to origin + path", async () => {
     await h.call(save(), {
-      ...contentSender(5, 'https://frame.example/embed'),
+      ...contentSender(5, 'https://news.example/embed'),
       tab: {
         id: 5,
         url: 'https://news.example/a/story?token=SECRET&x=1#section',
@@ -136,12 +140,14 @@ describe('SAVE_WORD source derivation (never from the payload for webpages)', ()
     expect(JSON.stringify(await listWords())).not.toContain('SECRET');
   });
 
-  it('keeps no address for a tab that is not http(s) or has none', async () => {
-    await h.call(save(), {
-      ...contentSender(5),
-      tab: { id: 5, url: 'file:///etc/passwd' },
-    } as never);
-    expect(await sourceOf()).toEqual({ kind: 'webpage', url: null, title: null });
+  it('saves nothing from a tab whose address is not http(s) (the frame cannot be matched to it)', async () => {
+    expect(
+      await h.call(save(), {
+        ...contentSender(5),
+        tab: { id: 5, url: 'file:///etc/passwd' },
+      } as never),
+    ).toMatchObject({ ok: false, error: { code: 'PERMISSION_DENIED' } });
+    expect(await listWords()).toEqual([]);
   });
 
   it('refuses a pdf part from a content script, the practice page and the side panel', async () => {
@@ -286,8 +292,12 @@ describe('route schemas', () => {
     expect(parseWordMessage({ v: 1, type: 'UNSAVE_WORD', wordKey: 'a'.repeat(64), x: 1 }).ok).toBe(
       false,
     );
-    expect(parseWordMessage({ v: 1, type: 'GET_WORD_SAVED', text: '   ' }).ok).toBe(false);
-    expect(parseWordMessage({ v: 1, type: 'GET_WORD_SAVED', text: 'x'.repeat(201) }).ok).toBe(
+    expect(parseWordMessage({ v: 1, type: 'GET_WORD_SAVED', wordKey: 'a'.repeat(64) }).ok).toBe(
+      true,
+    );
+    // Only the key: the text itself is never accepted here.
+    expect(parseWordMessage({ v: 1, type: 'GET_WORD_SAVED', text: 'bank' }).ok).toBe(false);
+    expect(parseWordMessage({ v: 1, type: 'GET_WORD_SAVED', wordKey: 'A'.repeat(64) }).ok).toBe(
       false,
     );
     expect(parseWordMessage({ v: 1, type: 'WORD_CHAT_SEND' }).ok).toBe(false);
@@ -313,7 +323,9 @@ describe('route schemas', () => {
     expect(parseLibraryMessage({ v: 1, type: 'SYNC_KICK', extra: 1 }).ok).toBe(false);
     // The two families never accept each other's types.
     expect(parseWordMessage({ v: 1, type: 'SYNC_KICK' }).ok).toBe(false);
-    expect(parseLibraryMessage({ v: 1, type: 'GET_WORD_SAVED', text: 'a' }).ok).toBe(false);
+    expect(parseLibraryMessage({ v: 1, type: 'GET_WORD_SAVED', wordKey: 'a'.repeat(64) }).ok).toBe(
+      false,
+    );
   });
 
   it('refuses an oversized body before parsing it', () => {
@@ -403,7 +415,7 @@ describe('content scripts may only touch words of their own origin (M-1)', () =>
 
   it('GET_WORD_SAVED says saved only for words of the same origin', async () => {
     await h.call(save(), tab(5, 'https://one.example/x'));
-    const ask = { v: 1, type: 'GET_WORD_SAVED', text: 'bank' };
+    const ask = { v: 1, type: 'GET_WORD_SAVED', wordKey: await wordKey('bank') };
     expect(await h.call(ask, tab(7, 'https://one.example/other?q=1'))).toMatchObject({
       data: { saved: true },
     });
@@ -457,7 +469,7 @@ describe('content scripts may only touch words of their own origin (M-1)', () =>
     let last: unknown;
     for (let i = 0; i < 61; i++) {
       last = await h.call(
-        { v: 1, type: 'GET_WORD_SAVED', text: 'bank' },
+        { v: 1, type: 'GET_WORD_SAVED', wordKey: await wordKey('bank') },
         tab(7, 'https://one.example/x'),
       );
       if (i < 60) expect(last).toMatchObject({ ok: true });
@@ -470,7 +482,7 @@ describe('incognito saves keep no source address (L-2)', () => {
   it('a content sender in an incognito tab stores url and title as null', async () => {
     const h = createHarness();
     await h.call(save(), {
-      ...contentSender(5),
+      ...contentSender(5, 'https://secret.example/p'),
       tab: { id: 5, url: 'https://secret.example/p', title: 'Private', incognito: true },
     } as never);
     expect((await listWords())[0]).toMatchObject({
@@ -497,7 +509,7 @@ describe('titles are cut by code points (L-3)', () => {
   it('a 301-emoji tab title keeps whole surrogate pairs and fits the shared limit', async () => {
     const h = createHarness();
     await h.call(save(), {
-      ...contentSender(5),
+      ...contentSender(5, 'https://e.example/p'),
       tab: { id: 5, url: 'https://e.example/p', title: '😀'.repeat(301) },
     } as never);
     const title = (await listWords())[0]!.source as { title: string };

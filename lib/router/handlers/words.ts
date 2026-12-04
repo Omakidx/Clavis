@@ -60,20 +60,40 @@ const clipTitle = (raw: string | undefined): string | null => {
   return title === undefined || title === '' ? null : clipUnits(title, MAX_SOURCE_TITLE_CHARS);
 };
 
-/**
- * A content script may only touch words saved from a page of its own tab's origin (security review
- * M-1): the key is an unkeyed hash, so a compromised script could otherwise probe, delete or
- * overwrite any word. Extension senders are not limited.
- */
-function mayTouch(word: LocalWord, sender: ClassifiedSender): boolean {
-  if (sender.kind !== 'content') return true;
-  const here = reduceUrl(sender.tabUrl);
-  if (word.source.kind !== 'webpage' || word.source.url === null || here === null) return false;
+/** The origin of a page address (origin + path as stored on a word, or a tab url), or null. */
+function originOf(raw: string | undefined): string | null {
+  if (raw === undefined) return null;
   try {
-    return new URL(word.source.url).origin === new URL(here).origin;
+    const { protocol, origin } = new URL(raw);
+    return protocol === 'http:' || protocol === 'https:' ? origin : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/**
+ * Whether a content script's FRAME is on the same origin as its tab. Content scripts also run in
+ * cross-origin iframes (allFrames), and the browser's own tab address is the top page's: a
+ * third-party iframe must not act with its host page's authority over saved words (security
+ * review L-1). Extension senders have no such frames and are not limited.
+ */
+export function inTabOrigin(sender: ClassifiedSender): boolean {
+  if (sender.kind !== 'content') return true;
+  const tab = originOf(sender.tabUrl);
+  const frame = sender.frameOrigin ?? originOf(sender.url);
+  return tab !== null && frame !== null && tab === frame;
+}
+
+/**
+ * A content script may only touch words saved from a page of its own tab's origin, and only from a
+ * frame of that origin (security review M-1, L-1): the key is an unkeyed hash, so a compromised
+ * script could otherwise probe, delete or overwrite any word. Extension senders are not limited.
+ */
+export function mayTouch(word: LocalWord, sender: ClassifiedSender): boolean {
+  if (sender.kind !== 'content') return true;
+  if (!inTabOrigin(sender)) return false;
+  if (word.source.kind !== 'webpage' || word.source.url === null) return false;
+  return originOf(word.source.url) === originOf(sender.tabUrl);
 }
 
 /**
@@ -90,7 +110,7 @@ export async function deriveSource(
 ): Promise<WordSource | null> {
   const { snapshot, pdf } = message;
   if (sender.kind === 'content') {
-    if (pdf !== undefined) return null;
+    if (pdf !== undefined || !inTabOrigin(sender)) return null;
     // Incognito: the word is kept, where it was read is not (security review L-2).
     if (sender.tabIncognito === true) return { kind: 'webpage', url: null, title: null };
     return { kind: 'webpage', url: reduceUrl(sender.tabUrl), title: clipTitle(sender.tabTitle) };
@@ -136,11 +156,52 @@ export function createWordHandlers(deps: WordHandlerDeps) {
   const lookupBuckets = new TokenBuckets(LOOKUP_RATE, now);
 
   return {
+    /**
+     * The cheap checks of a save, run BEFORE anything is spent on it (SAVE_WORD_LOOKUP asks Groq
+     * first and saves after, security review L-3): a frame of another origin, the save rate, a
+     * source this sender may name, and a word this sender may not replace. Null when all pass; the
+     * rate token is taken here, so the save that follows passes `rateChecked`.
+     */
+    async precheck(
+      snapshot: Extract<WordMessage, { type: 'SAVE_WORD' }>['snapshot'],
+      context: RouteContext,
+      pdf?: Extract<WordMessage, { type: 'SAVE_WORD' }>['pdf'],
+    ): Promise<MessageReply<never> | null> {
+      if (!inTabOrigin(context.sender)) return failure('PERMISSION_DENIED');
+      const decision = buckets.take(senderKey(context.sender));
+      if (!decision.ok) {
+        return failure('RATE_LIMITED', {
+          retryAfterMs: decision.retryAfterMs,
+          reason: 'local-limit',
+        });
+      }
+      const source = await deriveSource(
+        { snapshot, ...(pdf === undefined ? {} : { pdf }) } as Extract<
+          WordMessage,
+          { type: 'SAVE_WORD' }
+        >,
+        context.sender,
+        deps.tabs,
+      );
+      if (source === null) return failure('INVALID_REQUEST');
+      const existing = await getWord(await computeWordKey(snapshot.text));
+      if (existing !== undefined && !mayTouch(existing, context.sender)) {
+        return failure('PERMISSION_DENIED');
+      }
+      return null;
+    },
+
     async save(
       message: Extract<WordMessage, { type: 'SAVE_WORD' }>,
       context: RouteContext,
+      options: { rateChecked?: boolean } = {},
     ): Promise<MessageReply<Saved>> {
-      const decision = buckets.take(senderKey(context.sender));
+      // A frame of another origin never saves with its host page's authority (L-1).
+      if (!inTabOrigin(context.sender)) return failure('PERMISSION_DENIED');
+      const decision =
+        options.rateChecked === true
+          ? { ok: true as const }
+          : buckets.take(senderKey(context.sender));
       if (!decision.ok) {
         return failure('RATE_LIMITED', {
           retryAfterMs: decision.retryAfterMs,
@@ -208,7 +269,7 @@ export function createWordHandlers(deps: WordHandlerDeps) {
     },
 
     async isSaved(
-      text: string,
+      key: string,
       context: RouteContext,
     ): Promise<MessageReply<{ saved: boolean; wordKey: string }>> {
       if (context.sender.kind === 'content') {
@@ -220,7 +281,6 @@ export function createWordHandlers(deps: WordHandlerDeps) {
           });
         }
       }
-      const key = await computeWordKey(text);
       const word = await getWord(key);
       // From a web page, a word saved elsewhere shows as not saved here.
       return success({

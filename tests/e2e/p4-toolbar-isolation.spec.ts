@@ -58,13 +58,17 @@ test('a page-wide ::backdrop rule does not dim the page when the toolbar shows',
     expect(backdrop.filter).toBe('none');
     expect(backdrop.display).toBe('none');
 
-    // A region away from the toolbar looks exactly as before.
+    // A region away from the toolbar looks exactly as before. The toolbar is one row here (a
+    // wrapped one would reach the swatch), and its shadow extends a few pixels past its box.
     const toolbarBox = await tb(page).box();
+    expect(toolbarBox.height, 'the toolbar fits on one row').toBeLessThan(60);
+    const shadow = 12;
     expect(
-      toolbarBox.x < region.x + region.width &&
-        toolbarBox.x + toolbarBox.width > region.x &&
-        toolbarBox.y < region.y + region.height &&
-        toolbarBox.y + toolbarBox.height > region.y,
+      toolbarBox.x - shadow < region.x + region.width &&
+        toolbarBox.x + toolbarBox.width + shadow > region.x &&
+        toolbarBox.y - shadow < region.y + region.height &&
+        toolbarBox.y + toolbarBox.height + shadow > region.y,
+      `toolbar at ${JSON.stringify(toolbarBox)} clear of the region ${JSON.stringify(region)}`,
     ).toBe(false);
     const after = await page.screenshot({ clip: region });
     expect(after.equals(before)).toBe(true);

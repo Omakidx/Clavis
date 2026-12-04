@@ -173,7 +173,7 @@ test.describe('part 1: onboarding with "Not now", then the practice page', () =>
     );
     const shown = (await card.toolbar.evalIn<string[]>(
       CARD.panel('core'),
-      `function () { return Array.from(this.querySelectorAll('p:not(.ec__label), li')).map((e) => e.textContent); }`,
+      `function () { return Array.from(this.querySelectorAll('p:not(.ec__label):not(.ec__chat p), li:not(.ec__chat li)')).map((e) => e.textContent); }`,
     )) as string[];
     expect(written).toHaveLength(1);
     expect(shown.length).toBeGreaterThan(3);
@@ -246,7 +246,7 @@ test.describe('part 2: setup skipped, key from the popup, first-send question, t
       await expect.poll(() => card.text(CARD.copy)).toBe('Copied');
       const shown = (await card.toolbar.evalIn<string[]>(
         CARD.panel('core'),
-        `function () { return Array.from(this.querySelectorAll('p:not(.ec__label), li')).map((e) => e.textContent); }`,
+        `function () { return Array.from(this.querySelectorAll('p:not(.ec__label):not(.ec__chat p), li:not(.ec__chat li)')).map((e) => e.textContent); }`,
       )) as string[];
       const clipboard = normalize(await page.evaluate(() => navigator.clipboard.readText()));
       expect(shown.length).toBeGreaterThan(3);

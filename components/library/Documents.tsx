@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FEATURES } from '../../lib/config/constants';
+import { listCovers, pruneCovers } from '../../lib/data/covers';
 import { countHighlightsByDocument, deleteDocument, listDocuments } from '../../lib/data/documents';
 import type { LocalDocument } from '../../lib/data/db';
 import { kickSync } from '../../lib/data/kick';
@@ -7,18 +8,51 @@ import { t } from '../../lib/i18n';
 import { documentClient } from '../../lib/ui-client/document-client';
 import { openExtensionPage, openReaderDocument } from '../../lib/ui-client/navigation';
 import { useAccountStatus } from '../../lib/ui-client/use-account-status';
+import { DeleteIcon, PdfIcon } from '../common/Icons';
 import { Button, LiveStatus } from '../common/ui';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useLocalData } from './data';
+import { ArrowRightIcon, CloudIcon, HighlighterIcon } from './LibraryIcons';
 
-const WATCH = ['documents', 'highlights'] as const;
+const WATCH = ['documents', 'highlights', 'covers'] as const;
 
 async function readDocuments(): Promise<{
   documents: LocalDocument[];
   marks: Map<string, number>;
+  covers: Map<string, Blob>;
 }> {
-  const [documents, marks] = await Promise.all([listDocuments(), countHighlightsByDocument()]);
-  return { documents, marks };
+  const [documents, marks, stored] = await Promise.all([
+    listDocuments(),
+    countHighlightsByDocument(),
+    listCovers().catch(() => []),
+  ]);
+  const known = new Set(documents.map((doc) => doc.fingerprint));
+  // A cover whose document is gone (deleted by another device) is cleared away; never an error here.
+  if (stored.some((cover) => !known.has(cover.fingerprint))) void pruneCovers().catch(() => 0);
+  const covers = new Map(
+    stored.filter((cover) => known.has(cover.fingerprint)).map((c) => [c.fingerprint, c.blob]),
+  );
+  return { documents, marks, covers };
+}
+
+/** Object URLs for the stored covers (device-only images), released when they change or the list closes. */
+function useCoverUrls(covers: ReadonlyMap<string, Blob> | undefined): ReadonlyMap<string, string> {
+  const [urls, setUrls] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    const made = new Map<string, string>();
+    for (const [fingerprint, blob] of covers ?? [])
+      made.set(fingerprint, URL.createObjectURL(blob));
+    // Set from a microtask: the URLs are made here (an effect) and revoked in the cleanup below.
+    let current = true;
+    void Promise.resolve().then(() => {
+      if (current) setUrls(made);
+    });
+    return () => {
+      current = false;
+      for (const url of made.values()) URL.revokeObjectURL(url);
+    };
+  }, [covers]);
+  return urls;
 }
 
 const titleOf = (doc: LocalDocument): string => doc.title ?? t('libraryDocUntitled');
@@ -38,6 +72,7 @@ const megabytes = (bytes: number): string =>
 /** The PDFs read in the reader, most recent first: where the reader stopped, highlights, remove. */
 export function Documents() {
   const { state } = useLocalData(readDocuments, WATCH);
+  const coverUrls = useCoverUrls(state.status === 'ready' ? state.data.covers : undefined);
   const [removing, setRemoving] = useState<LocalDocument | null>(null);
   const [removingFile, setRemovingFile] = useState<LocalDocument | null>(null);
   const [message, setMessage] = useState('');
@@ -58,6 +93,9 @@ export function Documents() {
   if (documents.length === 0) {
     return (
       <section className="library-empty" data-testid="library-docs-empty">
+        <span className="library-tile library-tile--lg" aria-hidden="true">
+          <PdfIcon />
+        </span>
         <h2>{t('libraryDocsEmptyTitle')}</h2>
         <p>{t('libraryDocsEmptyBody')}</p>
       </section>
@@ -90,12 +128,17 @@ export function Documents() {
 
   return (
     <div className="library-docs">
-      <p className="clavis-muted">{t('libraryDocsNote')}</p>
-      <p className="clavis-muted" data-testid="library-docs-count">
-        {t('libraryDocsCount', String(documents.length))}
-      </p>
+      <div className="library-docs__head">
+        <p className="clavis-muted library-docs__note">{t('libraryDocsNote')}</p>
+        <p className="clavis-muted library-count" data-testid="library-docs-count">
+          {t('libraryDocsCount', String(documents.length))}
+        </p>
+      </div>
       {cloud && usage !== null ? (
         <div className="library-quota" data-testid="library-quota">
+          <span className="library-tile" aria-hidden="true">
+            <CloudIcon />
+          </span>
           <label htmlFor="library-quota-bar">{t('libraryQuotaLabel')}</label>
           <progress
             id="library-quota-bar"
@@ -115,67 +158,106 @@ export function Documents() {
         aria-label={t('libraryDocsListLabel')}
         data-testid="library-doclist"
       >
-        {documents.map((doc) => (
-          <li key={doc.fingerprint} className="library-doc" data-testid="library-doc">
-            <div className="library-doc__main">
-              <h2 className="library-doc__title" dir="auto">
-                {titleOf(doc)}
-              </h2>
-              <p className="clavis-muted">
-                {progressText(doc)} ·{' '}
-                {t('libraryDocHighlights', String(marks.get(doc.fingerprint) ?? 0))} ·{' '}
-                {t(
-                  'libraryDocLastRead',
-                  new Date(doc.clientModifiedAt).toLocaleDateString(undefined, {
-                    dateStyle: 'medium',
-                  }),
+        {documents.map((doc) => {
+          const stored = cloud && doc.storageState === 'stored';
+          const percent =
+            doc.lastPage !== null && doc.pageCount !== null && doc.pageCount > 0
+              ? Math.min(100, Math.round((doc.lastPage / doc.pageCount) * 100))
+              : null;
+          return (
+            <li key={doc.fingerprint} className="library-doc" data-testid="library-doc">
+              <div className="library-cover" aria-hidden="true" data-testid="library-doc-cover">
+                {coverUrls.get(doc.fingerprint) === undefined ? (
+                  <span className="library-cover__fallback">
+                    <PdfIcon />
+                  </span>
+                ) : (
+                  <img
+                    className="library-cover__img"
+                    src={coverUrls.get(doc.fingerprint)}
+                    alt=""
+                    loading="lazy"
+                    draggable={false}
+                  />
                 )}
-                {cloud ? (
-                  <>
-                    {' · '}
-                    <span data-testid="library-doc-cloud" data-state={doc.storageState}>
-                      {doc.storageState === 'stored'
-                        ? t('libraryDocCloudStored')
-                        : t('libraryDocCloudNone')}
+              </div>
+              <div className="library-doc__main">
+                <h2 className="library-doc__title" dir="auto">
+                  {titleOf(doc)}
+                </h2>
+                <p className="library-doc__meta clavis-muted">
+                  <span>{progressText(doc)}</span>
+                  <span className="library-doc__marks">
+                    <HighlighterIcon />
+                    {t('libraryDocHighlights', String(marks.get(doc.fingerprint) ?? 0))}
+                  </span>
+                  <span>
+                    {t(
+                      'libraryDocLastRead',
+                      new Date(doc.clientModifiedAt).toLocaleDateString(undefined, {
+                        dateStyle: 'medium',
+                      }),
+                    )}
+                  </span>
+                  {cloud ? (
+                    <span
+                      className={`library-badge${stored ? ' library-badge--stored' : ''}`}
+                      data-testid="library-doc-cloud"
+                      data-state={doc.storageState}
+                    >
+                      {stored ? <CloudIcon /> : null}
+                      {stored ? t('libraryDocCloudStored') : t('libraryDocCloudNone')}
                     </span>
-                  </>
-                ) : null}
-              </p>
-            </div>
-            <div className="clavis-actions">
-              <Button
-                aria-label={t('libraryDocOpenLabel', titleOf(doc))}
-                data-testid="library-doc-open"
-                onClick={() =>
-                  cloud && doc.storageState === 'stored'
-                    ? openReaderDocument(doc.fingerprint)
-                    : openExtensionPage('/reader.html')
-                }
-              >
-                {cloud && doc.storageState === 'stored'
-                  ? t('libraryDocOpenCloud')
-                  : t('libraryDocOpen')}
-              </Button>
-              {cloud && doc.storageState === 'stored' ? (
+                  ) : null}
+                </p>
+                {percent === null ? null : (
+                  <div
+                    className="library-bar"
+                    role="progressbar"
+                    aria-label={t('libraryDocProgressLabel')}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                  >
+                    <span className="library-bar__fill" style={{ width: `${percent}%` }} />
+                  </div>
+                )}
+              </div>
+              <div className="clavis-actions library-doc__actions">
                 <Button
-                  data-testid="library-doc-remove-file"
-                  aria-label={t('libraryDocRemoveFileLabel', titleOf(doc))}
-                  onClick={() => setRemovingFile(doc)}
+                  className="clavis-button--icon"
+                  aria-label={t('libraryDocOpenLabel', titleOf(doc))}
+                  data-testid="library-doc-open"
+                  onClick={() =>
+                    stored ? openReaderDocument(doc.fingerprint) : openExtensionPage('/reader.html')
+                  }
                 >
-                  {t('libraryDocRemoveFile')}
+                  {stored ? t('libraryDocOpenCloud') : t('libraryDocOpen')}
+                  <ArrowRightIcon />
                 </Button>
-              ) : null}
-              <Button
-                variant="danger"
-                data-testid="library-doc-delete"
-                aria-label={t('libraryDocDeleteLabel', titleOf(doc))}
-                onClick={() => setRemoving(doc)}
-              >
-                {t('libraryDocDelete')}
-              </Button>
-            </div>
-          </li>
-        ))}
+                {stored ? (
+                  <Button
+                    data-testid="library-doc-remove-file"
+                    aria-label={t('libraryDocRemoveFileLabel', titleOf(doc))}
+                    onClick={() => setRemovingFile(doc)}
+                  >
+                    {t('libraryDocRemoveFile')}
+                  </Button>
+                ) : null}
+                <Button
+                  variant="danger"
+                  className="clavis-button--icon"
+                  data-testid="library-doc-delete"
+                  aria-label={t('libraryDocDeleteLabel', titleOf(doc))}
+                  onClick={() => setRemoving(doc)}
+                >
+                  <DeleteIcon />
+                  {t('libraryDocDelete')}
+                </Button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
       {removing === null ? null : (
         <ConfirmDialog

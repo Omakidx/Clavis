@@ -33,6 +33,16 @@ export const resetClearedForTests = (): void => {
   dataCleared = false;
 };
 
+/** Run `work` when the browser is idle (or soon after, where it has no idle callback). Returns the cancel. */
+function whenIdle(work: () => void): () => void {
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(work, { timeout: 2000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(work, 800);
+  return () => window.clearTimeout(id);
+}
+
 interface ResumeProps {
   controller: PdfReaderController;
   containerRef: RefObject<HTMLElement | null>;
@@ -67,6 +77,7 @@ export function ReaderResume({ controller, containerRef, snapshot, documentKey }
     let armed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last: ReadingPosition | null = null;
+    let coverTimer: () => void = () => undefined;
     const bytes = controller.fileBytes;
     const fileBytes = bytes > 0 && bytes <= MAX_RECORDED_BYTES ? bytes : null;
 
@@ -115,6 +126,12 @@ export function ReaderResume({ controller, containerRef, snapshot, documentKey }
         // A file read for the first time gets its record (title, pages) at once.
         last = controller.getPosition();
         flush();
+        // The cover for the library waits until the page has had its first render.
+        coverTimer = whenIdle(() => {
+          void import('../../lib/pdf/cover-save').then(({ ensureCover }) =>
+            ensureCover(controller, fingerprint, () => active && !dataCleared),
+          );
+        });
       });
 
     const onHidden = (): void => {
@@ -130,6 +147,7 @@ export function ReaderResume({ controller, containerRef, snapshot, documentKey }
     window.addEventListener('pagehide', flush);
     return () => {
       active = false;
+      coverTimer();
       stopCleared();
       container.removeEventListener('scroll', later);
       document.removeEventListener('visibilitychange', onHidden);
@@ -211,7 +229,24 @@ export function ContinueReading({ onOpen }: { onOpen(): void }) {
       aria-labelledby="reader-continue-title"
       data-testid="reader-continue"
     >
-      <h3 id="reader-continue-title">{t('readerContinueTitle')}</h3>
+      <h3 id="reader-continue-title">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 8v4l2 2" />
+        </svg>
+        {t('readerContinueTitle')}
+      </h3>
       {documents.every(fromAccount) ? null : (
         <p className="clavis-muted">{t('readerContinueHint')}</p>
       )}

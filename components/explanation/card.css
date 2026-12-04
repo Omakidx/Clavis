@@ -400,3 +400,106 @@
 .ec__speech-note:empty {
   display: none;
 }
+
+/* ---- Footer icons ---------------------------------------------------------------- */
+.ec__btn--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ec__btn--icon .toolbar-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* The name stays for assistive tech (and tests); an icon-only button shows just the icon. */
+.ec__sr-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Saved: the bookmark fills. */
+.ec__btn--save[aria-pressed='true'] .toolbar-icon path {
+  fill: currentColor;
+}
+
+/* ---- Ask about this word ---------------------------------------------------------- */
+.ec__chat {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.ec__chat-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ec__log {
+  display: grid;
+  gap: 6px;
+  max-height: 11rem;
+  margin: 0 0 8px;
+  overflow-y: auto;
+}
+
+.ec__msg {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ec__msg--user {
+  background: var(--wash, transparent);
+  border-style: dashed;
+}
+
+.ec__ask {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.ec__input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  max-height: 6rem;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+
+.ec__send {
+  flex: none;
+}
+
+.ec__chat-error {
+  margin: 0 0 6px;
+  color: var(--ec-danger);
+}
+
+.ec__chat-note,
+.ec__chat-wait {
+  padding: 4px 0 0;
+  border: 0;
+}

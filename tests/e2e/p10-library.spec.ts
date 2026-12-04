@@ -24,7 +24,7 @@ function dumpDb(page: Page): Promise<Record<string, Record<string, unknown>[]>> 
   return page.evaluate(
     () =>
       new Promise<Record<string, Record<string, unknown>[]>>((resolve, reject) => {
-        const open = indexedDB.open('clavis-data', 1);
+        const open = indexedDB.open('clavis-data');
         // The database must already exist (a page created it): never create an empty one here.
         open.onupgradeneeded = () => open.transaction?.abort();
         open.onerror = () => reject(open.error);
@@ -251,7 +251,7 @@ test.describe('the first chat message asks for the disclosure', () => {
     // Seed a word the way the background would (the card itself needs the disclosure first).
     await library.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const open = indexedDB.open('clavis-data', 1);
+        const open = indexedDB.open('clavis-data');
         open.onsuccess = () => resolve(open.result);
         open.onerror = () => reject(open.error);
       });

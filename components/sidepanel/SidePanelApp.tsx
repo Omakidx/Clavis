@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import type { SidePanelHandoff } from '../../lib/contracts';
 import { t } from '../../lib/i18n';
 import { createListenController, type ListenController } from '../../lib/selection/listen';
-import { Page } from '../common/Page';
+import '../common/page.css';
 import { Button, LiveStatus } from '../common/ui';
 import { createBackend, type ExplainBackend } from '../explanation/backend';
 import { copyPlainText } from '../explanation/copy';
@@ -11,6 +11,7 @@ import { kindLabel, tabLabel, truncateText } from '../explanation/model';
 import { ListenBar, listenMessage } from './ListenBar';
 import { SaveWord } from './SaveWord';
 import { SectionView } from './SectionView';
+import { CopyIcon, ModeIcon } from './SidePanelIcons';
 import { createPanelClient, isFromBackground, tabFromSearch, type PanelClient } from './client';
 import { allText, sectionText } from './text';
 import { useListen } from './useListen';
@@ -99,6 +100,9 @@ export function SidePanelApp({ deps: given }: { deps?: PanelDeps }) {
   const listen = useListen(deps.speech, handoff?.snapshot ?? null);
   const online = useOnline(deps);
   const [note, setNote] = useState('');
+  useEffect(() => {
+    document.title = t('panelTitle');
+  }, []);
 
   // TTS_EVENT (the end of an utterance) comes from the service worker as a runtime message.
   useEffect(() => {
@@ -142,8 +146,10 @@ export function SidePanelApp({ deps: given }: { deps?: PanelDeps }) {
     [deps],
   );
 
+  const [current, setCurrent] = useState<string | null>(null);
   const jumpTo = (mode: string) => (event: { preventDefault(): void }) => {
     event.preventDefault();
+    setCurrent(mode);
     const heading = document.getElementById(`sp-heading-${mode}`);
     if (heading === null) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -152,7 +158,8 @@ export function SidePanelApp({ deps: given }: { deps?: PanelDeps }) {
   };
 
   return (
-    <Page title={t('panelTitle')}>
+    <main className="clavis-page clavis-page--wide sp-page">
+      <h1 className="clavis-sr-only">{t('panelTitle')}</h1>
       {view.phase === 'loading' ? (
         <p className="clavis-muted" data-testid="panel-loading-state">
           {t('uiLoading')}
@@ -169,13 +176,13 @@ export function SidePanelApp({ deps: given }: { deps?: PanelDeps }) {
       {handoff !== null && session !== null && state !== null ? (
         <>
           <header className="sp-head">
-            <p className="sp-kind">
+            <p className="sp-chip" data-testid="panel-kind">
               {kindLabel(handoff.snapshot.kind)}
               {handoff.snapshot.page === undefined
                 ? ''
                 : ` · ${t('panelPdfPage', String(handoff.snapshot.page))}`}
             </p>
-            <h2 className="sp-label" id="sp-selected-label">
+            <h2 className="clavis-sr-only" id="sp-selected-label">
               {t('panelSelectedLabel')}
             </h2>
             {/* The whole selection (at most 2,000 characters), as text, in its own direction. */}
@@ -195,38 +202,52 @@ export function SidePanelApp({ deps: given }: { deps?: PanelDeps }) {
               onStop={listen.stop}
               onToggleSlow={listen.toggleSlow}
               onVoiceSettings={deps.speech.openVoiceSettings}
+              trailing={
+                <div className="sp-toolbar__end">
+                  <Button
+                    className="sp-tool sp-icon-btn"
+                    data-testid="panel-copy-all"
+                    aria-label={t('panelCopyAll')}
+                    title={t('panelCopyAll')}
+                    onClick={() => copy(allText(handoff.snapshot.text, state.tabs, state.entries))}
+                  >
+                    <CopyIcon />
+                  </Button>
+                  {session !== null && deps.backend.words !== undefined ? (
+                    <SaveWord session={session} words={deps.backend.words} announce={setNote} />
+                  ) : null}
+                </div>
+              }
             />
-            <div className="clavis-actions">
-              <Button
-                data-testid="panel-copy-all"
-                onClick={() => copy(allText(handoff.snapshot.text, state.tabs, state.entries))}
-              >
-                {t('panelCopyAll')}
-              </Button>
-              {session !== null && deps.backend.words !== undefined ? (
-                <SaveWord session={session} words={deps.backend.words} announce={setNote} />
-              ) : null}
-            </div>
-            <p className="clavis-hint">{t('panelAiNote')}</p>
           </header>
 
-          <nav aria-label={t('panelSectionsLabel')}>
+          <nav className="sp-tabs" aria-label={t('panelSectionsLabel')}>
             <ul className="sp-nav">
-              {state.tabs.map((mode) => (
-                <li key={mode}>
-                  <a
-                    href={`#sp-section-${mode}`}
-                    data-testid="panel-nav"
-                    data-mode={mode}
-                    onClick={jumpTo(mode)}
-                  >
-                    {tabLabel(mode)}
-                    {state.entries[mode]?.status === 'ready' ? null : (
-                      <span className="clavis-sr-only"> ({t('panelNotLoadedShort')})</span>
-                    )}
-                  </a>
-                </li>
-              ))}
+              {state.tabs.map((mode) => {
+                const status = state.entries[mode]?.status;
+                return (
+                  <li key={mode}>
+                    <a
+                      href={`#sp-section-${mode}`}
+                      data-testid="panel-nav"
+                      data-mode={mode}
+                      data-status={status ?? 'idle'}
+                      aria-current={(current ?? state.active) === mode ? 'location' : undefined}
+                      onClick={jumpTo(mode)}
+                    >
+                      <ModeIcon mode={mode} />
+                      {tabLabel(mode)}
+                      <span
+                        className={`sp-state sp-state--${status ?? 'idle'}`}
+                        aria-hidden="true"
+                      />
+                      {status === 'ready' ? null : (
+                        <span className="clavis-sr-only"> ({t('panelNotLoadedShort')})</span>
+                      )}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </nav>
 
@@ -246,6 +267,7 @@ export function SidePanelApp({ deps: given }: { deps?: PanelDeps }) {
           </div>
 
           <footer className="sp-foot">
+            <p className="clavis-hint">{t('panelAiNote')}</p>
             {firstModel(state) === undefined ? null : (
               <p className="clavis-hint" dir="auto" data-testid="panel-model">
                 {t('cardModel', firstModel(state) ?? '')}
@@ -258,7 +280,7 @@ export function SidePanelApp({ deps: given }: { deps?: PanelDeps }) {
       {/* Both regions exist before they have anything to say, so changes are announced. */}
       <LiveStatus message={state?.live ?? ''} />
       <LiveStatus message={note || listenMessage(listen.report)} />
-    </Page>
+    </main>
   );
 }
 

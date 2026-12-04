@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { PdfRef } from '../explanation/backend';
 import { mountReaderSelection, type ReaderSelectionHandle } from './selection-toolbar';
 
@@ -12,8 +12,12 @@ export function useReaderSelection(
   renderCount: number,
   documentKey: number | null,
   pdf?: () => PdfRef | null,
-): void {
+): { explainSelection: () => Promise<boolean> } {
   const handle = useRef<ReaderSelectionHandle | null>(null);
+  const explainSelection = useCallback(
+    () => handle.current?.explainCurrentSelection() ?? Promise.resolve(false),
+    [],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -32,4 +36,6 @@ export function useReaderSelection(
     const frame = requestAnimationFrame(() => handle.current?.reposition());
     return () => cancelAnimationFrame(frame);
   }, [renderCount]);
+
+  return { explainSelection };
 }

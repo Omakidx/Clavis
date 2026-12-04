@@ -20,18 +20,18 @@
     },
     {
       "id": "explain-card",
-      "description": "Explanation card, injected on the first Explain (Phase 5, D-08); not part of the observer. Raised from 20 KiB to 21 KiB for the Save word toggle (Clavis Sync P1: about 0.7 KB gzip)",
+      "description": "Explanation card, injected on the first Explain (Phase 5, D-08); not part of the observer. Raised from 20 KiB to 21 KiB for the Save word toggle (Clavis Sync P1: about 0.7 KB gzip), then to 27 KiB for the card chat and footer icons (2026-11)",
       "files": ["explain-card.js"],
-      "maxGzipBytes": 21504,
+      "maxGzipBytes": 27648,
       "required": true
     },
     {
       "id": "reader-page-js",
-      "description": "PDF reader startup JavaScript: entry chunk and every static import, including shared React and validation code; excludes dynamic PDF.js and UI imports",
+      "description": "PDF reader startup JavaScript: entry chunk and every static import, including shared React and validation code; excludes dynamic PDF.js and UI imports; raised from 96 KiB to 99 KiB for the start page's inlined icons, the toolbar's in-place Save in the reader and the reader's own Hugeicons set (2026-12)",
       "files": ["chunks/reader-*.js"],
       "includeStaticImports": true,
       "aggregate": true,
-      "maxGzipBytes": 98304,
+      "maxGzipBytes": 101376,
       "required": true
     },
     {
@@ -49,27 +49,27 @@
       "files": ["chunks/library-*.js"],
       "includeStaticImports": true,
       "aggregate": true,
-      "maxGzipBytes": 114688,
+      "maxGzipBytes": 126976,
       "required": true
     },
     {
       "id": "reader-lazy-ui",
-      "description": "Toolbar (Preact) and explanation card static import closure, excluding chunks already loaded at reader startup; the baseline build measured 29,832 gzip bytes",
+      "description": "Toolbar (Preact) and explanation card static import closure, excluding chunks already loaded at reader startup; the baseline build measured 29,832 gzip bytes; raised from 30 KiB to 33 KiB for the card chat (2026-11)",
       "files": ["chunks/toolbar-*.js", "chunks/explanation-*.js", "chunks/preact-renderer-*.js"],
       "includeStaticImports": true,
       "excludeStaticImportsOf": ["chunks/reader-*.js"],
       "aggregate": true,
-      "maxGzipBytes": 30720,
+      "maxGzipBytes": 33792,
       "required": true
     },
     {
       "id": "reader-lazy-data",
-      "description": "Reader code that uses the local data layer (IndexedDB): highlights, reading progress and the Continue reading list. Loaded on demand after the reader starts, so it is not part of reader-page-js",
+      "description": "Reader code that uses the local data layer (IndexedDB): highlights, reading progress and the Continue reading list. Loaded on demand after the reader starts, so it is not part of reader-page-js; raised from 8 KiB to 9 KiB for the highlights panel's excerpts, saved meanings and Look up (2026-12)",
       "files": ["chunks/ReaderData-*.js", "chunks/ReaderHighlights-*.js"],
       "includeStaticImports": true,
       "excludeStaticImportsOf": ["chunks/reader-*.js"],
       "aggregate": true,
-      "maxGzipBytes": 8192,
+      "maxGzipBytes": 9216,
       "required": true
     },
     {

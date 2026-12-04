@@ -37,7 +37,9 @@
   align-items: flex-start;
   gap: 6px;
   width: max-content;
-  max-width: min(352px, calc(100vw - 16px));
+  /* Room for the four actions on one row even with wide system fonts (Linux); narrow windows
+     still wrap it. */
+  max-width: min(400px, calc(100vw - 16px));
   font:
     13px/1.5 system-ui,
     sans-serif;
@@ -63,6 +65,7 @@
 }
 
 .toolbar {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -100,7 +103,8 @@
   flex: none;
 }
 
-.button--speak {
+.button--speak,
+.button--save {
   background: rgb(255 255 255 / 40%);
   border-color: var(--line);
 }
@@ -229,6 +233,7 @@
     --danger: #ffc0b4;
   }
   .button--speak,
+  .button--save,
   .button--speed {
     background: transparent;
     color: var(--ink);
@@ -245,4 +250,13 @@
     background: Highlight;
     color: HighlightText;
   }
+}
+
+/* Save: the bookmark fills while saved (from the press itself), tints on an error. */
+.button--save[aria-pressed='true'] .toolbar-icon path {
+  fill: currentColor;
+}
+
+.button--save[data-state='error'] {
+  color: var(--danger);
 }
