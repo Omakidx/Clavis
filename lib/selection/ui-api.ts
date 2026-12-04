@@ -47,6 +47,11 @@ export interface RunContext extends ActionContext {
    * hosts that only show the toolbar's state line.
    */
   surface?: CardSurface;
+  /**
+   * Explain was started by the toolbar's Save button ("look up and save"): once the card's core
+   * answer has loaded, the card saves the word with its own Save path. Absent for a plain Lookup.
+   */
+  autoSave?: boolean;
 }
 
 /**
@@ -99,6 +104,11 @@ export interface CardSurface {
   open(): HTMLElement | null;
   /** Re-run placement after the card changed size. */
   reposition(): void;
+  /**
+   * The card saved or removed the selected word (its Save button, the chat, or the toolbar's Save
+   * handed over): the toolbar's own Save button follows (filled bookmark while saved).
+   */
+  savedChanged?(saved: boolean, wordKey: string | null): void;
   /**
    * Remove the card, abort the run (its `signal`) and put keyboard focus back on the button that
    * opened it. The toolbar itself stays.
@@ -181,7 +191,28 @@ export interface ToolbarActions {
   dismiss?(context: DismissContext): void;
   /** "Voice settings" pressed in the no-voice message: open Settings at the Voice section. */
   openVoiceSettings?(): void;
+  /**
+   * Save pressed (a word or phrase): look it up and save it WITHOUT showing the card. Absent in a
+   * host that cannot (the PDF reader); the toolbar then opens the card and saves from there.
+   */
+  saveWord?(context: {
+    snapshot: SelectionSnapshot;
+    signal: AbortSignal;
+  }): Promise<SaveWordOutcome>;
+  /** After the toolbar is drawn: is this text already saved? Null when nobody answered. */
+  isWordSaved?(text: string): Promise<{ saved: boolean; wordKey: string } | null>;
+  /** Save pressed on a saved word: remove it. */
+  unsaveWord?(wordKey: string): Promise<boolean>;
 }
+
+/**
+ * What the toolbar's in-place Save came back with. `needs-card`: the one-time disclosure is still
+ * owed or the key is missing or unusable, so nothing was sent and the toolbar opens the card
+ * instead (it shows that UI, and saves once the user has gone through it). `failed`: a short error
+ * state on the button (rate limit, offline, a limit reached, another origin's word).
+ */
+export type SaveWordOutcome =
+  { kind: 'saved'; wordKey: string } | { kind: 'needs-card' } | { kind: 'failed' };
 
 export interface ToolbarOptions {
   actions?: ToolbarActions;

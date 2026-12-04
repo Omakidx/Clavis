@@ -1,3 +1,42 @@
+.clavis-account__profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.clavis-account__avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #d9dbd2;
+  color: #3d4136;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.clavis-account__identity {
+  min-width: 0;
+}
+
+.clavis-account__identity p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.clavis-account__name {
+  font-weight: 600;
+}
+
+.clavis-account__email {
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
 .clavis-account__row {
   display: flex;
   flex-wrap: wrap;
@@ -37,4 +76,57 @@
 
 .account-dialog p {
   overflow-wrap: anywhere;
+}
+
+:root[data-preview-theme='dark'] .clavis-account__avatar {
+  background: #4a4e43;
+  color: #e7e9df;
+}
+
+/* Signed in: sync status and the web link in one card, sign-out set apart below it. */
+.clavis-account__panel {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+  border-radius: var(--radius);
+}
+
+.clavis-account__sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.clavis-account__sync-text {
+  min-width: 0;
+}
+
+.clavis-account__sync-text p {
+  margin: 0;
+}
+
+.clavis-account__sync-text p + p {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+.clavis-account__panel .clavis-notice {
+  margin: var(--space-3) 0 0;
+}
+
+.clavis-account__web {
+  margin: var(--space-2) 0 0;
+  font-size: 0.875rem;
+}
+
+.clavis-page .clavis-account__web a {
+  color: var(--fg);
+}
+
+.clavis-account__sign-out {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
 }

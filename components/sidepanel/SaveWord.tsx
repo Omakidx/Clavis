@@ -3,6 +3,7 @@ import { t } from '../../lib/i18n';
 import type { WordsBackend } from '../explanation/backend';
 import type { ExplainSession } from '../explanation/session';
 import { Button } from '../common/ui';
+import { BookmarkIcon } from './SidePanelIcons';
 
 interface Props {
   session: ExplainSession;
@@ -65,7 +66,14 @@ export function SaveWord({ session, words, announce }: Props) {
   };
 
   return (
-    <Button data-testid="panel-save" aria-disabled={busy ? 'true' : undefined} onClick={toggle}>
+    <Button
+      className="sp-tool sp-save"
+      data-testid="panel-save"
+      aria-pressed={saved?.saved === true}
+      aria-disabled={busy ? 'true' : undefined}
+      onClick={toggle}
+    >
+      <BookmarkIcon />
       {saved?.saved === true ? t('cardSaved') : t('cardSave')}
     </Button>
   );

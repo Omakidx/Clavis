@@ -6,6 +6,7 @@ import { resultBlocks, tabLabel } from '../explanation/model';
 import { settingsSectionFor, type Entry, type ExplainSession } from '../explanation/session';
 import type { SettingsSection } from '../explanation/backend';
 import { ResultBlocks } from './ResultBlocks';
+import { CopyIcon, ModeIcon } from './SidePanelIcons';
 
 interface SectionProps {
   mode: ExplainMode;
@@ -47,17 +48,21 @@ export function SectionView({
       data-status={status}
     >
       <div className="sp-section__head">
+        <span className="sp-tile" aria-hidden="true">
+          <ModeIcon mode={mode} />
+        </span>
         <h2 id={`sp-heading-${mode}`} tabIndex={-1} className="sp-section__title">
           {label}
         </h2>
         {entry?.status === 'ready' ? (
           <Button
-            className="sp-small"
+            className="sp-icon-btn"
             aria-label={t('panelCopySection', label)}
+            title={t('panelCopySection', label)}
             data-testid="panel-copy-section"
             onClick={() => onCopy(mode)}
           >
-            {t('cardCopy')}
+            <CopyIcon />
           </Button>
         ) : null}
       </div>

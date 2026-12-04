@@ -1,3 +1,4 @@
+import { createWordSaver } from '../../lib/selection/save-word';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { browser } from 'wxt/browser';
@@ -78,6 +79,7 @@ export function App() {
         listen: speech.listen,
         openVoiceSettings: speech.openVoiceSettings,
         explain: (context) => card.present(context),
+        ...createWordSaver(),
         trim: () => card.dismiss(),
         dismiss: (context) => card.dismiss(context.snapshot.selectionId),
       },

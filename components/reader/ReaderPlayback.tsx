@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { t } from '../../lib/i18n';
+import { PauseIcon, PlayIcon, TickIcon } from './ReaderIcons';
 import type { ReaderNarration, NarrationScope } from './useReaderNarration';
 
 interface ReaderPlaybackProps {
@@ -7,23 +8,6 @@ interface ReaderPlaybackProps {
   pageCount: number;
   currentPage: number;
   blocked: boolean;
-}
-
-function PlayIcon() {
-  return (
-    <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true">
-      <path d="M5 2.8a1 1 0 0 1 1.53-.85l10 7.2a1 1 0 0 1 0 1.7l-10 7.2A1 1 0 0 1 5 17.2V2.8Z" />
-    </svg>
-  );
-}
-
-function PauseIcon() {
-  return (
-    <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true">
-      <rect x="4" y="3" width="4" height="14" rx="1" />
-      <rect x="12" y="3" width="4" height="14" rx="1" />
-    </svg>
-  );
 }
 
 export function ReaderPlayback({
@@ -85,6 +69,7 @@ export function ReaderPlayback({
           >
             <option value="whole">{t('readerListenWhole')}</option>
             <option value="selection">{t('readerListenSelection')}</option>
+            <option value="from-selection">{t('readerListenFromSelection')}</option>
             <option value="range">{t('readerListenRange')}</option>
           </select>
         </label>
@@ -120,7 +105,7 @@ export function ReaderPlayback({
             type="submit"
             data-testid="reader-listen-play"
           >
-            <PlayIcon /> {t('readerListenPlay')}
+            <PlayIcon size={16} /> {t('readerListenPlay')}
           </button>
         ) : active ? (
           <button
@@ -129,7 +114,7 @@ export function ReaderPlayback({
             onClick={narration.pause}
             data-testid="reader-listen-pause"
           >
-            <PauseIcon /> {t('readerListenPause')}
+            <PauseIcon size={16} /> {t('readerListenPause')}
           </button>
         ) : (
           <button
@@ -138,7 +123,7 @@ export function ReaderPlayback({
             onClick={narration.resume}
             data-testid="reader-listen-resume"
           >
-            <PlayIcon /> {t('readerListenResume')}
+            <PlayIcon size={16} /> {t('readerListenResume')}
           </button>
         )}
         {!canStart ? (
@@ -173,6 +158,9 @@ export function ReaderPlayback({
             checked={narration.follow}
             onChange={(event) => narration.setFollow(event.target.checked)}
           />
+          <span className="reader-check" aria-hidden="true">
+            <TickIcon />
+          </span>
           <span>{t('readerListenFollow')}</span>
         </label>
       </form>

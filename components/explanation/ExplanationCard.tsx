@@ -7,10 +7,11 @@ import type { SidePanelHandoff } from '../../lib/contracts/sidepanel';
 import { t } from '../../lib/i18n';
 import { isTrustedEvent } from '../../lib/selection/trust';
 import { selectionWithin } from '../../lib/selection/contained-range';
-import { lookupIcon } from '../tooltip/icons';
+import { copyIcon, lookupIcon, panelIcon, saveIcon } from '../tooltip/icons';
+import { CardChat } from './CardChat';
 import { TranslationSpeech } from './TranslationSpeech';
 import type { CardSurface } from '../../lib/selection/ui-api';
-import type { SaveOutcome, SettingsSection } from './backend';
+import type { ChatBackend, SaveOutcome, SettingsSection } from './backend';
 import { truncateText as cutAtCodePoint } from '../../lib/selection/text';
 import { resultSelectionFromRange, type ResultLookupInput } from './result-selection';
 import { kindLabel, resultBlocks, tabLabel, truncateText, type Block } from './model';
@@ -52,6 +53,15 @@ export interface CardHost {
   /** Recursive lookup is supplied only by the toolbar card controller. */
   navigation?: CardNavigation;
   words?: CardWords;
+  /**
+   * True once if the toolbar's Save asked for "look up and save": the card then saves the word
+   * by itself when its core answer has loaded (the same save as the Save button).
+   */
+  takeAutoSave?(): boolean;
+  /** The word was saved or removed here: tell the toolbar (its Save button follows). */
+  savedChanged?(saved: boolean, wordKey: string | null): void;
+  /** Ask about the saved word (the card's chat); with `words`, for the selection's own card only. */
+  chat?: ChatBackend;
   speak?: CardSurface['speak'];
   speakerIcon?: CardSurface['speakerIcon'];
 }
@@ -144,6 +154,13 @@ function ExplanationCard({ session, host }: Props) {
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState<{ wordKey: string; saved: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+  // Asked for by the toolbar's Save: read once when the card is drawn, done once.
+  const keepSaved = (next: { wordKey: string; saved: boolean }): void => {
+    setSaved(next);
+    host.savedChanged?.(next.saved, next.wordKey);
+  };
+  const [autoSave] = useState(() => host.takeAutoSave?.() === true);
+  const autoSaved = useRef(false);
   const [lookupCandidate, setLookupCandidate] = useState<{
     input: ResultLookupInput;
     selectionId: string;
@@ -200,6 +217,30 @@ function ExplanationCard({ session, host }: Props) {
       current = false;
     };
   }, [host, savableText]);
+
+  // "Look up and save": once the core answer is in, save the word the way the Save button does.
+  // Nothing is saved when the answer failed or was interrupted (it never becomes savable then).
+  useEffect(() => {
+    const words = host.words;
+    if (!autoSave || autoSaved.current || words === undefined || savable === null) return;
+    autoSaved.current = true;
+    void words.lookup(savable.snapshot.text).then((found) => {
+      if (found?.saved === true) {
+        keepSaved(found);
+        return undefined;
+      }
+      return words.save(savable.snapshot, savable.meaning).then((outcome) => {
+        if (outcome.ok) {
+          keepSaved({ wordKey: outcome.wordKey, saved: true });
+          session.announce(t('cardSaveAnnounce'));
+        } else {
+          session.announce(t(SAVE_FAILURE[outcome.reason]));
+        }
+      });
+    });
+    // `savable` is rebuilt on every render; only its first appearance matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSave, savable !== null]);
 
   useEffect(() => {
     if (!copied) return;
@@ -343,7 +384,7 @@ function ExplanationCard({ session, host }: Props) {
     setSaving(true);
     const done = (next: { wordKey: string; saved: boolean } | null, message: string): void => {
       setSaving(false);
-      if (next !== null) setSaved(next);
+      if (next !== null) keepSaved(next);
       session.announce(message);
     };
     if (saved?.saved === true) {
@@ -359,6 +400,26 @@ function ExplanationCard({ session, host }: Props) {
       if (outcome.ok) done({ wordKey: outcome.wordKey, saved: true }, t('cardSaveAnnounce'));
       else done(null, t(SAVE_FAILURE[outcome.reason]));
     });
+  };
+
+  /** The chat saves the word first (once); false when it could not be saved. */
+  const ensureSaved = async (): Promise<boolean> => {
+    const words = host.words;
+    if (words === undefined || savable === null) return false;
+    if (saved?.saved === true) return true;
+    const found = await words.lookup(savable.snapshot.text);
+    if (found?.saved === true) {
+      keepSaved(found);
+      return true;
+    }
+    const outcome = await words.save(savable.snapshot, savable.meaning);
+    if (outcome.ok) {
+      keepSaved({ wordKey: outcome.wordKey, saved: true });
+      session.announce(t('cardSaveAnnounce'));
+      return true;
+    }
+    session.announce(t(SAVE_FAILURE[outcome.reason]));
+    return false;
   };
 
   // The click that asks for the panel must reach the background in the same task (see CardHost).
@@ -477,6 +538,22 @@ function ExplanationCard({ session, host }: Props) {
             online={online}
             onSettings={openSettings}
           />
+          {mode === 'core' &&
+          savable !== null &&
+          host.chat !== undefined &&
+          host.words !== undefined ? (
+            <CardChat
+              chat={host.chat}
+              word={savable.snapshot.text}
+              ensureSaved={ensureSaved}
+              newId={() => crypto.randomUUID()}
+              announce={(message) => session.announce(message)}
+              reposition={() => host.reposition()}
+              busy={Object.values(entries).some(
+                (entry) => entry?.status === 'queued' || entry?.status === 'loading',
+              )}
+            />
+          ) : null}
         </div>
       ))}
 
@@ -536,36 +613,46 @@ function ExplanationCard({ session, host }: Props) {
         <div class="ec__actions">
           <button
             type="button"
-            class="ec__btn"
+            class={copied ? 'ec__btn ec__btn--icon ec__btn--wide' : 'ec__btn ec__btn--icon'}
             data-clavis="card-copy"
+            title={t('cardCopy')}
             aria-disabled={active?.status === 'ready' ? undefined : 'true'}
             onClick={onTrusted(() => {
               if (active?.status === 'ready') copyActive();
             })}
           >
-            {copied ? t('cardCopied') : t('cardCopy')}
+            {copyIcon(h)}
+            <span class={copied ? 'ec__btn-label' : 'ec__btn-label ec__sr-text'}>
+              {copied ? t('cardCopied') : t('cardCopy')}
+            </span>
           </button>
           {savable === null ? null : (
             <button
               type="button"
-              class="ec__btn"
+              class="ec__btn ec__btn--icon ec__btn--save"
               data-clavis="card-save"
+              title={saved?.saved === true ? t('cardSaved') : t('cardSave')}
+              aria-pressed={saved?.saved === true}
               aria-disabled={saving ? 'true' : undefined}
               onClick={onTrusted(toggleSave)}
             >
-              {saved?.saved === true ? t('cardSaved') : t('cardSave')}
+              {saveIcon(h)}
+              <span class="ec__btn-label ec__sr-text">
+                {saved?.saved === true ? t('cardSaved') : t('cardSave')}
+              </span>
             </button>
           )}
           <button
             type="button"
-            class={longAnswer ? 'ec__btn ec__btn--suggest' : 'ec__btn'}
+            class={longAnswer ? 'ec__btn ec__btn--icon ec__btn--suggest' : 'ec__btn ec__btn--icon'}
             data-clavis="card-side-panel"
             aria-disabled={core?.status === 'ready' ? undefined : 'true'}
             onClick={onTrusted(() => {
               if (core?.status === 'ready') openPanel();
             })}
           >
-            {t('cardOpenPanel')}
+            {panelIcon(h)}
+            <span class="ec__btn-label">{t('cardOpenPanel')}</span>
           </button>
         </div>
         {model === undefined ? null : (

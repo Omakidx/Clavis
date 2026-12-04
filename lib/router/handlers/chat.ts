@@ -7,11 +7,16 @@ import { EXTENSION_PAGES } from '../../config/constants';
 import type { MessageReply } from '../../contracts';
 import type { WordChatResult } from '../../contracts/words';
 import { appendChatPair, listChat, MAX_MESSAGES_PER_WORD } from '../../data/chat';
+import type { LocalWord } from '../../data/db';
 import { getWord } from '../../data/words';
+import { wordKey as computeWordKey } from '../../../shared/api-contract/words';
 import { logger } from '../../security/logger';
 import { StorageUnavailableError } from '../../storage';
 import type { AiGuard } from '../limiter';
 import { failure, success } from '../replies';
+import { senderKey } from '../limiter';
+import type { RouteContext } from '../router';
+import { mayTouch } from './words';
 import { NOT_READY_CODE, evaluateReadiness, type ReadinessDeps } from './ai';
 import type { KeyService } from './key';
 
@@ -48,14 +53,42 @@ export function createChatHandlers(deps: ChatHandlerDeps) {
   const now = deps.now ?? Date.now;
   const newId = deps.newId ?? (() => crypto.randomUUID());
 
-  return {
-    async send(payload: {
-      requestId: string;
-      wordKey: string;
-      message: string;
-    }): Promise<MessageReply<WordChatResult>> {
+  /**
+   * The messages a card session has written, per card document and word (security review L-2). A
+   * card's Groq request carries only these as history, never the word's whole stored chat, so a
+   * content script cannot have older library chat paraphrased back to it. Memory only, bounded.
+   */
+  const cardSessions = new Map<string, Set<string>>();
+  const MAX_CARD_SESSIONS = 200;
+  const sessionOf = (sender: RouteContext['sender'], wordKey: string): Set<string> => {
+    const key = `${senderKey(sender)}|${sender.frameId ?? 0}|${sender.documentId ?? ''}|${wordKey}`;
+    let ids = cardSessions.get(key);
+    if (ids === undefined) {
+      ids = new Set();
+      cardSessions.set(key, ids);
+      if (cardSessions.size > MAX_CARD_SESSIONS) {
+        const oldest = cardSessions.keys().next().value;
+        if (oldest !== undefined) cardSessions.delete(oldest);
+      }
+    }
+    return ids;
+  };
+
+  /**
+   * One question about a saved word: the rules both senders share. `limiterKey` is the sender's
+   * bucket and in-flight slot; `allowed` lets a caller refuse a word before anything is sent (a
+   * refusal looks like a missing word); `session` limits the history sent to Groq to these message
+   * ids (a card), and receives the ids of the pair written.
+   */
+  async function ask(
+    payload: { requestId: string; wordKey: string; message: string },
+    limiterKey: string,
+    allowed: (word: LocalWord) => boolean = () => true,
+    session?: Set<string>,
+  ): Promise<MessageReply<WordChatResult>> {
+    {
       const { requestId, wordKey, message } = payload;
-      const decision = deps.guard.buckets.take(LIBRARY_LIMITER_KEY);
+      const decision = deps.guard.buckets.take(limiterKey);
       if (!decision.ok) {
         return failure('RATE_LIMITED', {
           requestId,
@@ -64,7 +97,7 @@ export function createChatHandlers(deps: ChatHandlerDeps) {
         });
       }
       // Registered before the key is read: a key change that lands meanwhile aborts this request.
-      const inFlight = deps.guard.inFlight.begin(LIBRARY_LIMITER_KEY, requestId);
+      const inFlight = deps.guard.inFlight.begin(limiterKey, requestId);
       let apiKey: string | undefined;
       try {
         const readiness = await evaluateReadiness(deps);
@@ -79,10 +112,11 @@ export function createChatHandlers(deps: ChatHandlerDeps) {
         apiKey = readiness.apiKey;
 
         const word = await getWord(wordKey);
-        if (word === undefined) return failure('NOT_FOUND', { requestId });
-        const history = await listChat(wordKey);
-        // A question and its answer are two messages; the word keeps at most 200.
-        if (history.length + 2 > MAX_MESSAGES_PER_WORD) {
+        if (word === undefined || !allowed(word)) return failure('NOT_FOUND', { requestId });
+        const stored = await listChat(wordKey);
+        const history = session === undefined ? stored : stored.filter((m) => session.has(m.id));
+        // A question and its answer are two messages; the word keeps at most 200 (all stored ones).
+        if (stored.length + 2 > MAX_MESSAGES_PER_WORD) {
           return failure('LIMIT_EXCEEDED', { requestId });
         }
         if (inFlight.signal.aborted) return failure('REQUEST_CANCELLED', { requestId });
@@ -121,6 +155,7 @@ export function createChatHandlers(deps: ChatHandlerDeps) {
         }
         try {
           await appendChatPair(wordKey, [user, assistant], { now });
+          session?.add(user.id).add(assistant.id);
           deps.onLocalChange?.();
         } catch (error) {
           if (error instanceof Error && error.message === 'word-missing') {
@@ -165,6 +200,46 @@ export function createChatHandlers(deps: ChatHandlerDeps) {
       } finally {
         inFlight.end();
       }
+    }
+  }
+
+  return {
+    /** WORD_CHAT_SEND: the library, any of its words. */
+    send(payload: {
+      requestId: string;
+      wordKey: string;
+      message: string;
+    }): Promise<MessageReply<WordChatResult>> {
+      return ask(payload, LIBRARY_LIMITER_KEY);
+    },
+
+    /**
+     * CARD_CHAT_SEND: a card host asks about the word it just saved. The key is derived here from
+     * the word's text, and only a word this sender may touch is used (a web page: words saved from
+     * its own origin). The sender's own AI bucket and single in-flight slot apply, like Lookup's.
+     */
+    async sendFromCard(
+      payload: { requestId: string; text: string; message: string },
+      context: RouteContext,
+    ): Promise<MessageReply<WordChatResult>> {
+      // Chat is kept (and synced) with the saved word: nothing is written from a private window.
+      if (context.sender.tabIncognito === true) {
+        return failure('PERMISSION_DENIED', { requestId: payload.requestId });
+      }
+      const wordKey = await computeWordKey(payload.text);
+      return ask(
+        { requestId: payload.requestId, wordKey, message: payload.message },
+        senderKey(context.sender),
+        (word) => mayTouch(word, context.sender),
+        sessionOf(context.sender, wordKey),
+      );
+    },
+
+    cancelFromCard(requestId: string, context: RouteContext): MessageReply<{ cancelled: boolean }> {
+      return success(
+        { cancelled: deps.guard.inFlight.cancel(senderKey(context.sender), requestId) },
+        requestId,
+      );
     },
 
     cancel(requestId: string): MessageReply<{ cancelled: boolean }> {

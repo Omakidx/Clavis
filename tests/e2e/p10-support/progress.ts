@@ -20,7 +20,7 @@ export async function forgetReadingProgress(context: BrowserContext): Promise<vo
   await worker.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        const open = indexedDB.open('clavis-data', 1);
+        const open = indexedDB.open('clavis-data');
         open.onupgradeneeded = () => open.transaction?.abort();
         open.onerror = () => resolve();
         open.onsuccess = () => {

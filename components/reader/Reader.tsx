@@ -109,7 +109,12 @@ export function Reader() {
     }),
     [controller],
   );
-  useReaderSelection(containerRef, renderCount, hasPages ? openCount : null, pdfRef);
+  const { explainSelection } = useReaderSelection(
+    containerRef,
+    renderCount,
+    hasPages ? openCount : null,
+    pdfRef,
+  );
   useReaderShortcuts({
     controller,
     containerRef,
@@ -254,6 +259,14 @@ export function Reader() {
               {name}
             </span>
           )}
+          {hasPages && view ? (
+            <ReaderPlayback
+              narration={narration}
+              pageCount={view.pageCount}
+              currentPage={view.page}
+              blocked={pendingLink !== null}
+            />
+          ) : null}
           {FEATURES.accountSync ? (
             <Suspense fallback={null}>
               <CloudSave
@@ -302,14 +315,6 @@ export function Reader() {
       </header>
 
       <main className="reader__main">
-        {hasPages && view ? (
-          <ReaderPlayback
-            narration={narration}
-            pageCount={view.pageCount}
-            currentPage={view.page}
-            blocked={pendingLink !== null}
-          />
-        ) : null}
         {hasPages ? (
           <Suspense fallback={null}>
             <ReaderResume
@@ -403,6 +408,8 @@ export function Reader() {
                   containerRef={containerRef}
                   renderCount={renderCount}
                   documentKey={openCount}
+                  onLookup={explainSelection}
+                  onReadFrom={(page, offset) => void narration.startFrom(page, offset)}
                 />
               </Suspense>
             </div>

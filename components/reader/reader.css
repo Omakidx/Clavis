@@ -7,6 +7,9 @@
  */
 
 .reader {
+  --reader-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 32px rgb(0 0 0 / 12%);
+  --reader-chrome: color-mix(in srgb, var(--bg) 94%, transparent);
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -22,36 +25,45 @@
   color: var(--link);
 }
 
-/* ---- Top bar: brand, file title, cloud state; then the tool strip ---------------------- */
+/* ---- Chrome: a slim file strip at the top (only while a file is open) and a floating tool pill
+   at the bottom of the window, so the start page and the document get the whole width ---------- */
 
 .reader__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: 6px var(--space-4);
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  display: contents;
 }
 
 .reader__heading {
+  position: relative;
+  z-index: 4;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   min-width: 0;
+  padding: 6px var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 4%);
+}
+
+/* No file: nothing at the top but the brand mark, which floats out of the way. */
+.reader__heading:not(:has(.reader__file)) {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .reader__title {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-2);
   margin: 0;
-  color: var(--muted);
   font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.25;
-  text-transform: uppercase;
+  line-height: 1;
 }
 
 .reader__title::before {
@@ -62,21 +74,61 @@
   content: '';
 }
 
+/* The name stays for assistive technology (and the window title); the dot is the visible brand. */
+.reader__title > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.reader__heading :is(.clavis-button, .clavis-select, .clavis-input) {
+  min-height: 32px;
+  padding-block: 0;
+  font-size: 0.9rem;
+}
+
 .reader__file {
+  display: flex;
   min-width: 0;
   flex: 1 1 auto;
-  overflow: hidden;
-  font-size: 1.15rem;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 28rem;
+  font-size: 0.95rem;
   font-weight: 600;
   line-height: 1.3;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A small PDF badge in front of the file name (text only: nothing is added to the startup chunk). */
+.reader__file::before {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  content: 'PDF';
+}
+
+.reader__file::after {
+  content: '';
+}
+
+.reader__file {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .reader-cloud {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
@@ -102,69 +154,164 @@
 }
 
 .reader-toolbar {
+  position: absolute;
+  bottom: var(--space-3);
+  /* Centred over the page: the highlights sidebar, when open, is left out of the span. */
+  inset-inline: 0 var(--reader-sidebar, 0px);
+  z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  justify-content: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin-inline: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--reader-chrome);
+  box-shadow: var(--reader-shadow);
+  backdrop-filter: blur(10px);
 }
 
-/* Each group is one soft pill; its buttons are quiet until hovered, so the page stays the focus. */
+/* Groups are separated by hairlines; their buttons are quiet until hovered. */
 .reader-toolbar__group {
   display: flex;
-  flex-wrap: wrap;
   min-width: 0;
-  max-width: 100%;
   align-items: center;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+}
+
+.reader-toolbar__group + .reader-toolbar__group {
+  margin-inline-start: 4px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.reader-toolbar__group,
+.reader-toolbar__page {
+  height: 32px;
 }
 
 .reader-toolbar__group > .clavis-button {
   white-space: nowrap;
 }
 
-.reader-toolbar .clavis-button:not(.clavis-button--primary) {
-  border-radius: 999px;
+:is(.reader-toolbar, .reader-find) .clavis-button:not(.clavis-button--primary) {
+  border-radius: var(--radius-field);
   /* The hover and focus surfaces appear at once (a focus cue must not fade in). */
   transition: none;
+  border-color: transparent;
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
   color: var(--fg);
 }
 
-.reader-toolbar .clavis-button:not(.clavis-button--primary):hover:not(:disabled) {
+:is(.reader-toolbar, .reader-find)
+  .clavis-button:not(.clavis-button--primary):hover:not(:disabled) {
   background: color-mix(in srgb, var(--fg) 9%, transparent);
   box-shadow: none;
 }
 
-.reader-toolbar .clavis-button:focus-visible:not(:disabled) {
+:is(.reader-toolbar, .reader-find) .clavis-button:focus-visible:not(:disabled) {
   outline: none;
   background: var(--info-bg);
   box-shadow: inset 0 0 0 2px var(--focus);
 }
 
-.reader-toolbar__small-icon {
+/* Every control in the pill is a 32px square on an 8px corner; icons sit on the grid centre. */
+.reader-toolbar .clavis-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: var(--radius-field);
+  line-height: 1;
+}
+
+.reader-toolbar .clavis-button svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.reader-toolbar :is(.reader-input, .clavis-select) {
+  height: 32px;
+  min-height: 32px;
+  padding-block: 0;
+  border-radius: var(--radius-field);
+  font-size: 0.9rem;
+}
+
+.reader-toolbar__page > span {
+  font-size: 0.86rem;
+}
+
+.reader-toolbar__action-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.reader-toolbar .reader-toolbar__fit-button {
   display: none;
+}
+
+.reader-toolbar__small-icon {
+  display: block;
 }
 
 .reader-toolbar__page {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin: 0;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
+/* The find bar is its own pill, just above the tool pill. */
 .reader-find {
+  position: absolute;
+  bottom: calc(var(--space-3) + var(--target) + 16px);
+  /* Centred over the page: the highlights sidebar, when open, is left out of the span. */
+  inset-inline: 0 var(--reader-sidebar, 0px);
+  z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin-inline: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--reader-chrome);
+  box-shadow: var(--reader-shadow);
+  backdrop-filter: blur(10px);
+}
+
+.reader-find .reader-input--find {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+}
+
+.reader-find .reader-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--target);
+  min-width: var(--target);
+  padding: 0;
+  font-size: 1rem;
 }
 
 .reader__header :is(.reader-input, .clavis-select):focus-visible {
@@ -173,7 +320,7 @@
 }
 
 .reader-find__status {
-  min-width: 6rem;
+  min-width: 0;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -195,13 +342,18 @@
 }
 
 .reader-input--find {
-  width: 14rem;
+  width: 11rem;
   max-width: 100%;
 }
 
+.reader-find .reader-input--find {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
 .reader .reader-input--zoom {
-  width: 8.5rem;
-  min-width: 7rem;
+  width: 7rem;
+  min-width: 6rem;
 }
 
 .reader-icon-button {
@@ -215,12 +367,13 @@
   display: block;
 }
 
-.reader-toolbar .reader-toggle[aria-pressed='true'] {
+:is(.reader-toolbar, .reader-find) .reader-toggle[aria-pressed='true'] {
   background: var(--info-bg);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .reader__main {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -228,51 +381,66 @@
 }
 
 /* Listening controls are part of the document workspace, directly above the page. */
+/* Listening controls: one compact row inside the top strip (title and subtitle stay for AT). */
 .reader-playback {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
-}
-
-.reader-playback__intro,
-.reader-playback__controls {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
+  min-width: 0;
 }
 
 .reader-playback__intro {
-  justify-content: space-between;
+  display: contents;
 }
 
-.reader-playback__intro h2 {
-  margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.25;
-}
-
-.reader-playback__intro p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.8rem;
+.reader-playback__intro > div {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .reader-playback__status {
+  order: 1;
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .reader-playback__controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
   margin: 0;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+
+.reader-playback__controls .clavis-select {
+  border-color: transparent;
+  border-radius: 999px;
+  background-color: transparent;
+}
+
+.reader-playback__controls .reader-playback__play,
+.reader-playback__controls .reader-playback__stop {
+  border-radius: 999px;
+}
+
+.reader-playback__follow {
+  padding-inline: var(--space-2);
 }
 
 .reader-playback__scope {
   width: auto;
-  min-width: 10rem;
+  min-width: 8.5rem;
 }
 
 .reader .clavis-select {
@@ -307,7 +475,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  min-width: 6.5rem;
+  min-width: 5.5rem;
   font-weight: 600;
 }
 
@@ -319,17 +487,69 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--target);
+  min-height: 32px;
   color: var(--muted);
   cursor: pointer;
   font-size: 0.86rem;
   white-space: nowrap;
 }
 
+/* The checkbox itself stays for keyboard and AT; the drawn box next to it is what shows. */
 .reader-playback__follow input {
-  width: 1.15rem;
-  height: 1.15rem;
-  accent-color: var(--accent);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.reader-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid color-mix(in srgb, var(--fg) 35%, transparent);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--accent-fg);
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+
+.reader-check .reader-icon {
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 120ms,
+    transform 120ms;
+}
+
+.reader-playback__follow input:checked + .reader-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.reader-playback__follow input:checked + .reader-check .reader-icon {
+  opacity: 1;
+  transform: none;
+}
+
+.reader-playback__follow input:focus-visible + .reader-check {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--focus);
+}
+
+.reader-playback__follow:hover .reader-check {
+  border-color: var(--accent);
+}
+
+.reader-icon {
+  display: block;
+  flex: none;
 }
 
 .reader-playback__hint,
@@ -339,10 +559,18 @@
 }
 
 .reader-playback__hint {
-  color: var(--muted);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .reader-playback__error {
+  overflow: hidden;
   color: var(--danger);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .reader-playback :is(button, select, input):focus-visible,
@@ -352,61 +580,71 @@
   background-color: var(--info-bg);
 }
 
-::highlight(reader-narration-passage) {
-  background-color: rgb(241 178 67 / 26%);
-}
-
 ::highlight(reader-narration-word) {
   background-color: rgb(239 143 41 / 65%);
   color: inherit;
 }
 
+/* Wide: everything on one row; the file name is what gives way (it keeps its full name as a tooltip). */
+@media (min-width: 60.01rem) {
+  .reader__heading {
+    flex-wrap: nowrap;
+  }
+  .reader__file {
+    flex: 1 1 6rem;
+  }
+  .reader-playback {
+    flex: none;
+  }
+}
+
+@media (max-width: 60rem) {
+  .reader-playback {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .reader__file {
+    max-width: none;
+  }
+}
+
 @media (max-width: 44rem) {
-  .reader-playback__intro p {
+  .reader-playback__status {
     display: none;
   }
-  .reader-playback__controls {
-    gap: var(--space-1) var(--space-2);
-  }
   .reader-playback__scope {
-    min-width: 8.5rem;
+    min-width: 7.5rem;
   }
   .reader-playback__play {
-    min-width: 5.5rem;
+    min-width: 0;
   }
 }
 
 @media (max-width: 48rem) {
-  .reader__header {
-    gap: var(--space-1);
-    padding: var(--space-2);
-  }
-
-  .reader__heading {
-    min-height: 0;
-  }
-  .reader__title {
-    font-size: 0.72rem;
+  .reader__heading:has(.reader__file) {
+    padding: var(--space-1) var(--space-2);
   }
   .reader__file {
-    font-size: 1rem;
+    font-size: 0.93rem;
   }
 
-  .reader-toolbar {
-    gap: var(--space-1) var(--space-2);
-  }
   .reader-toolbar__page {
     gap: var(--space-1);
   }
-  .reader-toolbar__fit-button {
+  .reader-toolbar__page > span {
+    display: none;
+  }
+  /* The zoom menu alone: its − and + neighbours would wrap the pill onto a second row. */
+  .reader-toolbar__group > .reader-icon-button:has(+ .reader-input--zoom),
+  .reader-toolbar__group > .reader-input--zoom + .reader-icon-button {
     display: none;
   }
   .reader .reader-input--zoom {
-    width: 8rem;
-    min-width: 8rem;
+    width: 6rem;
+    min-width: 6rem;
   }
   .reader-input--page {
-    width: 3.6rem;
+    width: 3rem;
   }
 
   .reader-playback {
@@ -424,19 +662,6 @@
 }
 
 @media (max-width: 30rem) {
-  .reader-toolbar__compact-action {
-    display: inline-grid;
-    place-items: center;
-    width: var(--target);
-    min-width: var(--target);
-    padding: var(--space-2);
-  }
-  .reader-toolbar__small-icon {
-    display: block;
-  }
-  .reader-toolbar__action-text {
-    display: none;
-  }
   .reader__stage {
     min-height: 180px;
   }
@@ -446,10 +671,6 @@
 }
 
 @media (forced-colors: active) {
-  ::highlight(reader-narration-passage) {
-    background-color: Highlight;
-    color: HighlightText;
-  }
   ::highlight(reader-narration-word) {
     background-color: Mark;
     color: MarkText;
@@ -474,6 +695,11 @@
   display: none;
 }
 
+/* The width the open sidebar takes from the floating bars' span (0 when it stacks under the page). */
+.reader:has(.reader__sidebar:not([hidden])) {
+  --reader-sidebar: 244px;
+}
+
 .reader__sidebar {
   flex: 0 0 244px;
   min-width: 0;
@@ -486,6 +712,10 @@
 }
 
 @media (max-width: 48rem) {
+  .reader:has(.reader__sidebar:not([hidden])) {
+    --reader-sidebar: 0px;
+  }
+
   .reader__workspace {
     flex-direction: column;
   }
@@ -508,8 +738,25 @@
   position: absolute;
   inset: 0;
   overflow: auto;
-  background: color-mix(in srgb, var(--surface) 82%, var(--fg) 8%);
+  scroll-padding-bottom: calc(var(--target) + 2 * var(--space-3));
+  background:
+    radial-gradient(
+      circle at 50% -20%,
+      color-mix(in srgb, var(--accent) 7%, transparent),
+      transparent 60%
+    ),
+    color-mix(in srgb, var(--surface) 76%, var(--fg) 9%);
   scroll-behavior: auto;
+}
+
+/*
+ * Paint only (see the note at the top): a shadow draws outside the box and a radius clips nothing
+ * that PDF.js measures, so each page reads as a sheet without any change to its size or position.
+ */
+.reader .pdfViewer .page {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 8%),
+    0 12px 32px rgb(0 0 0 / 10%);
 }
 
 .reader__viewer-container:focus-visible {
@@ -531,7 +778,8 @@
   align-items: safe center;
   justify-content: center;
   overflow: auto;
-  padding: var(--space-5) var(--space-4);
+  /* Room under the small print for the floating tool pill. */
+  padding: var(--space-5) var(--space-4) calc(var(--target) + 3 * var(--space-4));
   background: var(--bg);
 }
 
@@ -554,67 +802,89 @@
   pointer-events: none;
 }
 
-/* ---- Empty state: a calm drop zone, recent documents, small print --------------------- */
+/* ---- Empty state: a quiet hero, recent documents, small print ------------------------ */
 
 .reader-empty {
-  width: min(100%, 40rem);
-  text-align: center;
+  width: min(100%, 34rem);
 }
 
 .reader-empty p {
-  margin: 0 0 var(--space-3);
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
-.reader-empty__zone {
-  margin-bottom: var(--space-5);
-  padding: var(--space-5) var(--space-4);
-  border: 2px dashed var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.reader-empty[data-dragging='true'] .reader-empty__zone {
-  border-color: var(--accent);
-  background: var(--info-bg);
+.reader-empty__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  text-align: center;
 }
 
 .reader-empty__icon {
-  display: block;
-  margin: 0 auto var(--space-2);
+  margin-bottom: var(--space-1);
   color: var(--accent);
 }
 
+.reader-empty[data-dragging='true'] .reader-empty__icon {
+  transform: translateY(-2px);
+}
+
 .reader-empty__title {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-size: 1.5rem;
   line-height: 1.25;
 }
 
 .reader-empty__body {
-  max-width: 32rem;
-  margin-inline: auto;
+  max-width: 30rem;
   color: var(--muted);
   font-size: 0.93rem;
 }
 
-.reader-empty__actions {
-  justify-content: center;
-  margin-block: var(--space-4);
+.reader .reader-empty__choose {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .reader-empty__drop {
-  margin-bottom: 0;
   color: var(--muted);
   font-size: 0.86rem;
 }
 
+.reader-empty__footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
 .reader-empty__note {
-  font-size: 0.86rem;
+  display: flex;
+  gap: var(--space-2);
+  font-size: 0.83rem;
+  line-height: 1.4;
+}
+
+.reader-empty__note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.reader__overlay .reader-empty__note a {
+  color: var(--fg);
 }
 
 .reader-message {
-  max-width: 36rem;
+  max-width: 32rem;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   color: var(--muted);
   text-align: center;
   overflow-wrap: anywhere;
@@ -628,27 +898,66 @@
   color: var(--danger);
 }
 
+.reader-message .reader-empty__actions {
+  justify-content: center;
+  margin-bottom: 0;
+}
+
 .reader-progress {
   width: min(24rem, 100%);
+  height: 6px;
   accent-color: var(--accent);
 }
 
 .reader-banner {
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
+  margin: var(--space-2) var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
   color: var(--fg);
+  font-size: 0.9rem;
 }
 
+/* "Continued where you stopped": a small floating note under the strip, not a bar across the page. */
 .reader-resume {
+  position: absolute;
+  top: var(--space-2);
+  /* Centred over the page: the highlights sidebar, when open, is left out of the span. */
+  inset-inline: 0 var(--reader-sidebar, 0px);
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-2);
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin-inline: auto;
+  padding: 2px 4px 2px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--reader-chrome);
+  box-shadow: var(--reader-shadow);
+  backdrop-filter: blur(10px);
+  font-size: 0.86rem;
 }
 
-/* ---- Continue reading: one card per recent document, with a progress bar -------------- */
+.reader-resume .clavis-button {
+  min-height: 28px;
+  padding-block: 0;
+  border-color: transparent;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg);
+  font-size: 0.86rem;
+}
+
+.reader-resume .clavis-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+
+/* ---- Continue reading: one row per recent document, with a thin progress bar --------- */
 
 .reader-continue {
   margin: 0 0 var(--space-5);
@@ -656,37 +965,43 @@
 }
 
 .reader-continue h3 {
-  margin: 0 0 var(--space-2);
-  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font-size: 0.95rem;
 }
 
 .reader-continue > p {
   margin: 0 0 var(--space-3);
-  font-size: 0.86rem;
+  font-size: 0.83rem;
 }
 
 .reader-continue__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .reader-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title action'
+    'meta action'
+    'bar bar';
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: center;
   margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
 }
 
 .reader-card__title {
+  grid-area: title;
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -694,12 +1009,13 @@
 }
 
 .reader-card__meta {
+  grid-area: meta;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: 0.83rem;
 }
 
 .reader-card__badge {
@@ -707,20 +1023,33 @@
   border-radius: 999px;
   background: var(--success-bg);
   color: var(--success);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
 .reader-card__bar {
+  grid-area: bar;
   width: 100%;
-  height: 6px;
-  margin: var(--space-1) 0;
+  height: 4px;
+  margin: 0;
   accent-color: var(--accent);
 }
 
 .reader-card__action {
-  align-self: flex-start;
-  margin-top: var(--space-1);
+  grid-area: action;
+  margin: 0;
+  text-decoration: none;
+}
+
+.reader .reader-card__action:not(.clavis-button--primary) {
+  border: 1px solid var(--border);
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg);
+}
+
+.reader .reader-card__action:not(.clavis-button--primary):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
 }
 
 .reader-banner--error {
@@ -730,10 +1059,11 @@
 
 .reader-dialog {
   max-width: 28rem;
-  padding: var(--space-4);
+  padding: var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
+  box-shadow: var(--reader-shadow);
 }
 
 .reader-dialog h2 {
@@ -769,7 +1099,9 @@
 
 /* Forced colors (Windows high contrast): use system colours and keep every boundary visible. */
 @media (forced-colors: active) {
-  .reader__header,
+  .reader__heading,
+  .reader-toolbar,
+  .reader-find,
   .reader-banner {
     border-color: CanvasText;
   }

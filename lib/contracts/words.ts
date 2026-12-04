@@ -49,6 +49,36 @@ export const saveWordMessageSchema = z
     }
   });
 
+/**
+ * Toolbar (web page, practice page or PDF reader) → background: look the selected word up and save it, without
+ * showing the card (the toolbar's Save). The background runs the same core request as Lookup and
+ * saves the answer with the same code as the card's Save; the source is derived from the sender
+ * exactly as for SAVE_WORD. Never sends the disclosure acknowledgement: when it is still owed, or
+ * there is no usable key, the reply says so and the toolbar opens the card instead.
+ */
+export const saveWordLookupMessageSchema = z
+  .strictObject({
+    v,
+    type: z.literal('SAVE_WORD_LOOKUP'),
+    requestId: idSchema,
+    snapshot: selectionSnapshotSchema,
+    /** The PDF the reader is showing. Accepted only from the reader, and only with `snapshot.page`. */
+    pdf: z.strictObject({ fingerprint: Hex64.nullable(), title: Text(300).nullable() }).optional(),
+  })
+  .superRefine((message, ctx) => {
+    const { kind, text } = message.snapshot;
+    if (kind !== 'word' && kind !== 'phrase') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['snapshot', 'kind'],
+        message: 'Only words and phrases',
+      });
+    }
+    if (text.length > MAX_SAVED_TEXT_CHARS) {
+      ctx.addIssue({ code: 'custom', path: ['snapshot', 'text'], message: 'Text is too long' });
+    }
+  });
+
 export const unsaveWordMessageSchema = z.strictObject({
   v,
   type: z.literal('UNSAVE_WORD'),
@@ -81,6 +111,38 @@ export const wordChatSendMessageSchema = z.strictObject({
   wordKey: Hex64,
   message: z.string().trim().min(1).max(MAX_CHAT_QUESTION_CHARS),
 });
+
+/**
+ * Card host (web page, practice page, reader) → background: a question about the word the card
+ * just saved. The message names the word by its TEXT, never by key: the background hashes it and
+ * only chats about a word this sender may touch (same-origin rule of SAVE_WORD / UNSAVE_WORD). The
+ * reply carries only the new answer; a content script never reads a word's stored chat.
+ */
+export const cardChatSendMessageSchema = z.strictObject({
+  v,
+  type: z.literal('CARD_CHAT_SEND'),
+  requestId: idSchema,
+  text: z.string().trim().min(1).max(MAX_SAVED_TEXT_CHARS),
+  message: z.string().trim().min(1).max(MAX_CHAT_QUESTION_CHARS),
+});
+
+export const cardChatCancelMessageSchema = z.strictObject({
+  v,
+  type: z.literal('CARD_CHAT_CANCEL'),
+  requestId: idSchema,
+});
+
+/** Routes only the card hosts that can save and ask (the route table says which ones). */
+export const cardMessageSchema = z.discriminatedUnion('type', [
+  saveWordLookupMessageSchema,
+  cardChatSendMessageSchema,
+  cardChatCancelMessageSchema,
+]);
+export type CardMessage = z.infer<typeof cardMessageSchema>;
+
+export function parseCardMessage(input: unknown): MessageParseResult<CardMessage> {
+  return parseMessage(cardMessageSchema, input);
+}
 
 export const wordChatCancelMessageSchema = z.strictObject({
   v,

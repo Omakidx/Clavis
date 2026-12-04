@@ -147,3 +147,45 @@ export async function captureReaderTextSelection(
   }
   return result;
 }
+
+export interface ReaderTextPoint {
+  page: number;
+  /** Index of the PDF.js text span under the point, among that page's text runs. */
+  index: number;
+  /** Character offset inside that span. */
+  offset: number;
+}
+
+/** The text-layer span and character under a viewport point, or null off the text. */
+export function readerTextPointAt(
+  container: HTMLElement,
+  x: number,
+  y: number,
+): ReaderTextPoint | null {
+  const doc = container.ownerDocument as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => CaretPosition | null;
+  };
+  let node: Node | null = null;
+  let offset = 0;
+  if (typeof doc.caretPositionFromPoint === 'function') {
+    const caret = doc.caretPositionFromPoint(x, y);
+    node = caret?.offsetNode ?? null;
+    offset = caret?.offset ?? 0;
+  } else if (typeof doc.caretRangeFromPoint === 'function') {
+    const caret = doc.caretRangeFromPoint(x, y);
+    node = caret?.startContainer ?? null;
+    offset = caret?.startOffset ?? 0;
+  }
+  if (!node || node.nodeType !== Node.TEXT_NODE || !container.contains(node)) return null;
+  const span = node.parentElement?.closest<HTMLElement>('.textLayer span[dir]');
+  const page = span?.closest<HTMLElement>('.page[data-page-number]');
+  if (!span || !page) return null;
+  const pageNumber = Number(page.dataset['pageNumber']);
+  const index = spansOf(container, pageNumber).indexOf(span);
+  if (index < 0) return null;
+  // Find may have split the span into several text nodes: count the ones before this one.
+  const prefix = span.ownerDocument.createRange();
+  prefix.selectNodeContents(span);
+  prefix.setEnd(node, offset);
+  return { page: pageNumber, index, offset: prefix.toString().length };
+}

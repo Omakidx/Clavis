@@ -13,6 +13,8 @@ import {
   parseWordMessage,
   type LibraryMessage,
   type WordMessage,
+  parseCardMessage,
+  type CardMessage,
 } from '../contracts/words';
 import { parseAccountMessage, type AccountMessage } from '../contracts/account';
 import { parseDocumentMessage, type DocumentMessage } from '../contracts/documents';
@@ -28,6 +30,8 @@ import type { AccountHandlers } from './handlers/account';
 import type { DocumentHandlers } from './handlers/documents';
 import type { SyncHandlers } from './handlers/sync';
 import type { WordHandlers } from './handlers/words';
+import { savedMeaningOf } from '../contracts/saved-meaning';
+import { MESSAGE_VERSION } from '../config/constants';
 import type { KeyService } from './handlers/key';
 import type { SettingsHandlers } from './handlers/settings';
 import {
@@ -71,11 +75,12 @@ export const AI_SENDERS: SenderRule = {
 
 /**
  * TTS_SPEAK / TTS_STOP (Listen for the selected text; Settings "Test voice" speaks from Settings
- * and onboarding) and GET_PUBLIC_SETTINGS (rate, language). Not GET_AI_STATUS.
+ * and onboarding; the library's Pronounce button speaks a saved word) and GET_PUBLIC_SETTINGS
+ * (rate, language). Not GET_AI_STATUS. An explicit `voiceName` stays limited to VOICE_TEST_SENDERS.
  */
 export const PANEL_SENDERS: SenderRule = {
   content: true,
-  pages: [options, onboarding, popup, reader, PRACTICE_PAGE_PATH, sidepanel],
+  pages: [options, onboarding, popup, reader, PRACTICE_PAGE_PATH, sidepanel, library],
 };
 
 /**
@@ -137,6 +142,26 @@ export const ACCEPT_DISCLOSURE_SENDERS: SenderRule = {
 export const WORD_SENDERS: SenderRule = {
   content: true,
   pages: [reader, PRACTICE_PAGE_PATH, sidepanel],
+};
+
+/**
+ * SAVE_WORD_LOOKUP: the toolbar's Save, from a web page, the practice page or the PDF reader (which
+ * names the PDF in `pdf`, as the card's SAVE_WORD does). Not the side panel.
+ */
+export const SAVE_LOOKUP_SENDERS: SenderRule = {
+  content: true,
+  pages: [reader, PRACTICE_PAGE_PATH],
+};
+
+/**
+ * CARD_CHAT_SEND / CARD_CHAT_CANCEL: a question from the card about the word it just saved (S-05:
+ * still only the extension sends; the dashboard never does). Content scripts, the reader and the
+ * practice page, never the side panel or any other extension page. The handler names the word by
+ * the hash of the text the card sends and only serves a word this sender may touch.
+ */
+export const CARD_CHAT_SENDERS: SenderRule = {
+  content: true,
+  pages: [reader, PRACTICE_PAGE_PATH],
 };
 
 /** WORD_CHAT_SEND and WORD_CHAT_CANCEL: the library only (S-05: new messages come from the extension). */
@@ -248,6 +273,20 @@ function wordRoute<K extends WordMessage['type']>(
     type,
     allow: WORD_SENDERS,
     parse: contract<WordMessage, K>(parseWordMessage, type),
+    handle,
+  });
+}
+
+/** A route of the card family (SAVE_WORD_LOOKUP, CARD_CHAT_*): validated by `parseCardMessage`. */
+function cardRoute<K extends CardMessage['type']>(
+  type: K,
+  allow: SenderRule,
+  handle: (message: Extract<CardMessage, { type: K }>, context: RouteContext) => unknown,
+): Route {
+  return defineRoute<Extract<CardMessage, { type: K }>>({
+    type,
+    allow,
+    parse: contract<CardMessage, K>(parseCardMessage, type),
     handle,
   });
 }
@@ -404,6 +443,43 @@ export function buildRoutes(services: RouteServices): Route[] {
     wordRoute('SAVE_WORD', (message, context) => words.save(message, context)),
     wordRoute('UNSAVE_WORD', (message, context) => words.unsave(message.wordKey, context)),
     wordRoute('GET_WORD_SAVED', (message, context) => words.isSaved(message.text, context)),
+
+    // ---- the toolbar's Save and the card's chat (docs/clavis-sync-design.md 7.6) -----------
+    cardRoute('SAVE_WORD_LOOKUP', SAVE_LOOKUP_SENDERS, async (message, context) => {
+      // The same core request as Lookup (rate limit, in-flight slot, readiness, model), with NO
+      // disclosure acknowledgement: when that is still owed, or the key is unusable, the failure
+      // goes back as it is and the toolbar opens the card instead.
+      // Cheap refusals first: nothing is sent to Groq for a save that could not happen anyway (L-3).
+      const refused = await words.precheck(message.snapshot, context, message.pdf);
+      if (refused !== null) return refused;
+      const explained = await ai.explain(
+        {
+          requestId: message.requestId,
+          snapshot: message.snapshot,
+          mode: 'core',
+          detailLevel: 'standard',
+        },
+        context,
+      );
+      if (!explained.ok) return explained;
+      return words.save(
+        {
+          v: MESSAGE_VERSION,
+          type: 'SAVE_WORD',
+          snapshot: message.snapshot,
+          meaning: savedMeaningOf(explained.data),
+          ...(message.pdf === undefined ? {} : { pdf: message.pdf }),
+        } as Extract<WordMessage, { type: 'SAVE_WORD' }>,
+        context,
+        { rateChecked: true },
+      );
+    }),
+    cardRoute('CARD_CHAT_SEND', CARD_CHAT_SENDERS, (message, context) =>
+      chat.sendFromCard(message, context),
+    ),
+    cardRoute('CARD_CHAT_CANCEL', CARD_CHAT_SENDERS, (message, context) =>
+      chat.cancelFromCard(message.requestId, context),
+    ),
 
     // ---- the library: chat about a saved word, and the sync nudge ----------------------
     libraryRoute('WORD_CHAT_SEND', LIBRARY_SENDERS, (message) => chat.send(message)),

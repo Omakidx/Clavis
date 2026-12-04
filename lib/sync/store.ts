@@ -432,9 +432,9 @@ export async function detachForKeep(): Promise<void> {
 
 /** Sign out without a copy: every local record goes (the cloud copy stays). */
 export async function wipeLocal(): Promise<void> {
-  await transact([...SYNCED_STORES, STORE.fileHandoff], 'readwrite', async (tx) => {
-    for (const name of [...SYNCED_STORES, STORE.fileHandoff])
-      await request(tx.objectStore(name).clear());
+  const wiped = [...SYNCED_STORES, STORE.fileHandoff, STORE.covers] as const;
+  await transact(wiped, 'readwrite', async (tx) => {
+    for (const name of wiped) await request(tx.objectStore(name).clear());
   });
 }
 

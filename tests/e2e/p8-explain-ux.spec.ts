@@ -209,15 +209,18 @@ test('keyboard only: Tab to Open in side panel and press Enter; Escape dismisses
     await card.waitFor(CARD.ready('core'));
     expect(await card.focused()).toBe('card:explain');
     const order: Array<string | null | undefined> = [];
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       await page.keyboard.press('Tab');
       order.push(await card.focused());
     }
-    // Save word (Clavis Sync P1) sits between Copy and Open in side panel, in the same action row.
+    // For a word the question box (input and Ask) follows the answer; then the footer row: Copy,
+    // Save word (Clavis Sync P1) and Open in side panel.
     expect(order).toEqual([
       'card-close:',
       'card-tab:core',
       'card-panel:core',
+      'card-chat-input:',
+      'card-chat-send:',
       'card-copy:',
       'card-save:',
       'card-side-panel:',

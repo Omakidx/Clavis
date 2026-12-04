@@ -53,7 +53,23 @@ export interface WordsBackend {
   remove(wordKey: string): Promise<boolean>;
 }
 
+/** What one CARD_CHAT_SEND came back with: only the new answer, as plain text. */
+export type ChatReply =
+  { kind: 'answer'; text: string } | Exclude<BackendReply, { kind: 'result' }>;
+
+/**
+ * The card's chat about the word it saved (CARD_CHAT_SEND / CARD_CHAT_CANCEL). The background
+ * names the word by the hash of `text`, builds the Groq request from the saved word and its stored
+ * chat, and returns only the new answer: the card never reads a stored chat.
+ */
+export interface ChatBackend {
+  ask(requestId: string, text: string, message: string): Promise<ChatReply>;
+  cancel(requestId: string): void;
+}
+
 export interface ExplainBackend {
+  /** Asking about a saved word; absent where the host cannot (the side panel). */
+  chat?: ChatBackend;
   /** Saving words; absent where the host has no library to save to. */
   words?: WordsBackend;
   /**
@@ -162,6 +178,20 @@ export function interpretReply(raw: unknown): BackendReply {
   };
 }
 
+/** Turn a CARD_CHAT_SEND reply into a `ChatReply`; failures read exactly like AI_EXPLAIN's. */
+export function interpretChatReply(raw: unknown): ChatReply {
+  if (isRecord(raw) && raw['ok'] === true) {
+    const data = raw['data'];
+    const assistant = isRecord(data) ? data['assistant'] : undefined;
+    const text = isRecord(assistant) ? assistant['content'] : undefined;
+    return typeof text === 'string' && text !== ''
+      ? { kind: 'answer', text }
+      : { kind: 'error', code: 'BAD_REPLY' };
+  }
+  const reply = interpretReply(raw);
+  return reply.kind === 'result' ? { kind: 'error', code: 'BAD_REPLY' } : reply;
+}
+
 export function createBackend(send: Send = (message) => browser.runtime.sendMessage(message)) {
   const call = async (message: Record<string, unknown>): Promise<unknown> => {
     try {
@@ -204,8 +234,21 @@ export function createBackend(send: Send = (message) => browser.runtime.sendMess
     },
   };
 
+  const chat: ChatBackend = {
+    async ask(requestId, text, message) {
+      return interpretChatReply(await call({ type: 'CARD_CHAT_SEND', requestId, text, message }));
+    },
+    cancel(requestId) {
+      void call({ type: 'CARD_CHAT_CANCEL', requestId });
+    },
+  };
+
+  // Chat is kept (and synced) with the saved word: a private window never asks (the background
+  // refuses it too).
+  const privateWindow = browser.extension?.inIncognitoContext === true;
   const backend: ExplainBackend = {
     words,
+    ...(privateWindow ? {} : { chat }),
     async explain(request, acknowledge) {
       return interpretReply(
         await call({

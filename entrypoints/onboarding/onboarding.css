@@ -62,9 +62,10 @@
   justify-content: center;
   align-self: center;
   box-sizing: border-box;
-  padding: 1px 0 0;
+  /* The digits' ink sits half a pixel low in a line-height-1 box; 1px below lifts it to centre. */
+  padding: 0 0 1px;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: proportional-nums;
   width: 22px;
   height: 22px;
   flex: 0 0 22px;

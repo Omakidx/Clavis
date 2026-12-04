@@ -16,7 +16,7 @@ import type {
  */
 
 export const DB_NAME = 'clavis-data';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export const STORE = {
   words: 'words',
@@ -24,6 +24,8 @@ export const STORE = {
   documents: 'documents',
   highlights: 'highlights',
   fileHandoff: 'fileHandoff',
+  /** Device-only PDF cover thumbnails (version 2). Never pushed, pulled or exported. */
+  covers: 'covers',
 } as const;
 export type StoreName = (typeof STORE)[keyof typeof STORE];
 export const STORE_NAMES: readonly StoreName[] = Object.values(STORE);
@@ -52,11 +54,29 @@ export type LocalDocument = DocumentData &
     storageState: 'none' | 'stored';
   };
 export type LocalHighlight = HighlightData & SyncFields & { id: string };
+/**
+ * A small image of a PDF's first page for the library's Documents list. Derived on this device
+ * when the PDF is opened in the reader, keyed by the document fingerprint. It is not a synced
+ * record: it has no sync fields and no store of it is read by the sync engine or the export.
+ */
+export interface LocalCover {
+  fingerprint: string;
+  blob: Blob;
+  width: number;
+  height: number;
+  createdAt: number;
+}
 export interface FileHandoff {
   fingerprint: string;
   blob: Blob;
   direction: 'upload' | 'download';
   createdAt: number;
+}
+
+/** Create what a database at `from` is missing (0 = new). Existing stores are never touched. */
+function upgradeSchema(db: IDBDatabase, from: number): void {
+  if (from < 1) createSchema(db);
+  if (from < 2) db.createObjectStore(STORE.covers, { keyPath: 'fingerprint' });
 }
 
 function createSchema(db: IDBDatabase): void {
@@ -88,7 +108,7 @@ export function openDb(): Promise<IDBDatabase> {
   if (cached?.factory === factory) return cached.db;
   const db = new Promise<IDBDatabase>((resolve, reject) => {
     const open = factory.open(DB_NAME, DB_VERSION);
-    open.onupgradeneeded = () => createSchema(open.result);
+    open.onupgradeneeded = (event) => upgradeSchema(open.result, event.oldVersion);
     open.onerror = () => reject(open.error ?? new Error('idb-open-failed'));
     open.onsuccess = () => {
       const connection = open.result;

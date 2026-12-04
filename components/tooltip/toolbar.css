@@ -100,7 +100,8 @@
   flex: none;
 }
 
-.button--speak {
+.button--speak,
+.button--save {
   background: rgb(255 255 255 / 40%);
   border-color: var(--line);
 }
@@ -229,6 +230,7 @@
     --danger: #ffc0b4;
   }
   .button--speak,
+  .button--save,
   .button--speed {
     background: transparent;
     color: var(--ink);
@@ -245,4 +247,13 @@
     background: Highlight;
     color: HighlightText;
   }
+}
+
+/* Save: the bookmark fills while saved (from the press itself), tints on an error. */
+.button--save[aria-pressed='true'] .toolbar-icon path {
+  fill: currentColor;
+}
+
+.button--save[data-state='error'] {
+  color: var(--danger);
 }

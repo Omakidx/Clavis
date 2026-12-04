@@ -1,3 +1,4 @@
+import { savedMeaningOf, type SavedMeaningInput } from '../../lib/contracts/saved-meaning';
 import { FEATURES } from '../../lib/config/constants';
 import type { ExplainMode, ExplainRequest, ExplainResult } from '../../lib/contracts/explain';
 import type { ForbiddenReason } from '../../lib/contracts/setup';
@@ -80,16 +81,7 @@ export interface SessionOptions {
 
 type Listener = (state: SessionState) => void;
 
-/** The meaning a saved word keeps: the core result's fields, never anything else the model sent. */
-export interface SavedMeaningInput {
-  title: string;
-  summary: string;
-  contextualMeaning?: string;
-  definition?: string;
-  examples?: { sentence: string; note?: string }[];
-  caveat?: string;
-  model: string;
-}
+export type { SavedMeaningInput };
 
 export interface SavableWord {
   snapshot: SelectionSnapshot;
@@ -376,24 +368,7 @@ export class ExplainSession {
     ) {
       return null;
     }
-    // Only the fields the shared record keeps: nothing else the model sent is ever saved.
-    const meaning: Record<string, unknown> = {};
-    for (const key of [
-      'title',
-      'summary',
-      'contextualMeaning',
-      'definition',
-      'caveat',
-      'model',
-    ] as const) {
-      if (result[key] !== undefined) meaning[key] = result[key];
-    }
-    if (result.examples !== undefined) {
-      meaning['examples'] = result.examples.map(({ sentence, note }) =>
-        note === undefined ? { sentence } : { sentence, note },
-      );
-    }
-    return { snapshot: this.snapshot, meaning: meaning as unknown as SavedMeaningInput };
+    return { snapshot: this.snapshot, meaning: savedMeaningOf(result) };
   }
 
   /** Text for the polite live region (copy feedback, retry becoming available). */

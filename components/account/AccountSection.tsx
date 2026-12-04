@@ -4,9 +4,10 @@ import { accountApi } from '../../lib/ui-client/account-api';
 import { describeError, type ClientError } from '../../lib/ui-client/errors';
 import { useAccountStatus } from '../../lib/ui-client/use-account-status';
 import { Button, ErrorNotice, ExternalLink, LiveStatus, Notice } from '../common/ui';
-import { SettingsIcon } from '../common/Icons';
+import { SettingsIcon, SignOutEverywhereIcon, SignOutIcon, SyncIcon } from '../common/Icons';
 import { useToast } from '../common/Toast';
 import { AccountDialog } from './AccountDialog';
+import { ProfileRow } from './ProfileRow';
 import { syncLine } from './sync-line';
 import './account.css';
 
@@ -119,41 +120,54 @@ export function AccountSection({ dashboardUrl }: AccountSectionProps) {
 
       {data?.signedIn === true ? (
         <>
-          <p data-testid="account-email">
-            {t('accountSignedInAs', data.email ?? data.displayName ?? '')}
-          </p>
-          <p data-testid="account-sync-line">{syncLine(data.sync)}</p>
-          {pending > 0 ? (
-            <p data-testid="account-pending">{t('accountPending', String(pending))}</p>
-          ) : null}
-          {data.sync.rejected > 0 ? (
-            <Notice tone="warning">
-              <p>{t('accountRejected', String(data.sync.rejected))}</p>
-            </Notice>
-          ) : null}
-          <div className="clavis-actions">
-            <Button
-              data-testid="account-sync-now"
-              disabled={busy !== null || data.sync.state === 'syncing'}
-              onClick={() => void run('sync', accountApi.syncNow)}
-            >
-              {t('accountSyncNow')}
-            </Button>
-            <ExternalLink href={dashboardUrl}>{t('accountManageWeb')}</ExternalLink>
+          <ProfileRow email={data.email} displayName={data.displayName} />
+          <div className="clavis-account__panel">
+            <div className="clavis-account__sync">
+              <div className="clavis-account__sync-text">
+                <p data-testid="account-sync-line">{syncLine(data.sync)}</p>
+                {pending > 0 ? (
+                  <p data-testid="account-pending">{t('accountPending', String(pending))}</p>
+                ) : null}
+              </div>
+              <Button
+                variant="info"
+                className="clavis-button--icon"
+                data-testid="account-sync-now"
+                disabled={busy !== null || data.sync.state === 'syncing'}
+                onClick={() => void run('sync', accountApi.syncNow)}
+              >
+                <SyncIcon />
+                {t('accountSyncNow')}
+              </Button>
+            </div>
+            {data.sync.rejected > 0 ? (
+              <Notice tone="warning">
+                <p>{t('accountRejected', String(data.sync.rejected))}</p>
+              </Notice>
+            ) : null}
+            <p className="clavis-account__web">
+              <ExternalLink href={dashboardUrl}>{t('accountManageWeb')}</ExternalLink>
+            </p>
           </div>
-          <div className="clavis-actions">
+          <div className="clavis-actions clavis-account__sign-out">
             <Button
+              variant="danger"
+              className="clavis-button--icon"
               data-testid="account-sign-out"
               disabled={busy !== null}
               onClick={() => setDialog('sign-out')}
             >
+              <SignOutIcon />
               {t('accountSignOut')}
             </Button>
             <Button
+              variant="danger"
+              className="clavis-button--icon"
               data-testid="account-sign-out-everywhere"
               disabled={busy !== null}
               onClick={() => setDialog('everywhere')}
             >
+              <SignOutEverywhereIcon />
               {t('accountSignOutEverywhere')}
             </Button>
           </div>

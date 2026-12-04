@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { onDataChanged } from '../../lib/data/channel';
 import { createIdbHighlightStore } from '../../lib/data/highlights';
 import { kickSync } from '../../lib/data/kick';
+import { getWord } from '../../lib/data/words';
+import { wordKey } from '../../shared/api-contract/words';
 import type { PdfReaderController } from '../../lib/pdf/controller';
 import {
   HIGHLIGHT_COLORS,
@@ -22,7 +24,20 @@ interface Props {
   containerRef: RefObject<HTMLDivElement | null>;
   renderCount: number;
   documentKey: number;
+  /** Explain the current DOM selection (the reader's toolbar path); resolves false when nothing showed. */
+  onLookup?: () => Promise<boolean>;
+  /** Read the document aloud from this place on. */
+  onReadFrom?: (page: number, offset: number) => void;
 }
+
+/** What the panel shows for one mark: its words (read from the page, never stored) and a saved meaning. */
+interface Excerpt {
+  text: string;
+  meaning: string | null;
+}
+
+/** Longer marks are passages, not words: no saved-word lookup for them. */
+const MAX_LOOKUP_CHARS = 200;
 
 const colorLabels: Record<HighlightColor, MessageKey> = {
   yellow: 'readerHighlightYellow',
@@ -32,9 +47,18 @@ const colorLabels: Record<HighlightColor, MessageKey> = {
 };
 
 /** Local annotations never modify the PDF or its text layer. Only offsets and colors are saved. */
-export function ReaderHighlights({ controller, containerRef, renderCount, documentKey }: Props) {
+export function ReaderHighlights({
+  controller,
+  containerRef,
+  renderCount,
+  documentKey,
+  onLookup,
+  onReadFrom,
+}: Props) {
   const [store] = useState(() => createIdbHighlightStore());
   const [marks, setMarks] = useState<ReaderHighlight[]>([]);
+  const [excerpts, setExcerpts] = useState<Map<string, Excerpt>>(() => new Map());
+  const [wordsVersion, setWordsVersion] = useState(0);
   const [selection, setSelection] = useState<ReaderTextSelection[]>([]);
   const [error, setError] = useState<MessageKey | null>(null);
   const [status, setStatus] = useState<MessageKey | null>(null);
@@ -45,6 +69,7 @@ export function ReaderHighlights({ controller, containerRef, renderCount, docume
   );
   const generation = useRef(0);
   const pendingNavigation = useRef<ReaderHighlight | null>(null);
+  const pendingLookup = useRef(false);
   const [paintVersion, setPaintVersion] = useState(0);
   const documentId = controller.documentId;
   const textVersion = useReaderTextVersion(containerRef);
@@ -90,6 +115,44 @@ export function ReaderHighlights({ controller, containerRef, renderCount, docume
       stopListening();
     };
   }, [documentId, documentKey, store]);
+
+  useEffect(() => {
+    const stop = onDataChanged(() => setWordsVersion((version) => version + 1), ['words']);
+    return stop;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const pages = Array.from(new Set(marks.map((mark) => mark.page)));
+    void (async () => {
+      const models = new Map(
+        await Promise.all(
+          pages.map(async (page) => [page, await controller.readPageText(page)] as const),
+        ),
+      );
+      const next = new Map<string, Excerpt>();
+      await Promise.all(
+        marks.map(async (mark) => {
+          const model = models.get(mark.page);
+          if (!model || mark.end > model.text.length) return;
+          const text = model.text.slice(mark.start, mark.end).replace(/\s+/gu, ' ').trim();
+          if (text === '') return;
+          let meaning: string | null = null;
+          if (text.length <= MAX_LOOKUP_CHARS) {
+            const saved = await getWord(await wordKey(text)).catch(() => undefined);
+            meaning = saved?.meaning.summary ?? null;
+          }
+          next.set(mark.id, { text, meaning });
+        }),
+      );
+      if (active) setExcerpts(next);
+    })().catch(() => {
+      /* A closing PDF invalidates its worker before React unmounts. */
+    });
+    return () => {
+      active = false;
+    };
+  }, [controller, marks, documentKey, wordsVersion]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -147,6 +210,14 @@ export function ReaderHighlights({ controller, containerRef, renderCount, docume
             behavior: 'instant',
           });
           pendingNavigation.current = null;
+          if (pendingLookup.current) {
+            // Look up: select the marked words, then run Explain for that selection.
+            pendingLookup.current = false;
+            const selection = container.ownerDocument.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            void onLookup?.();
+          }
         }
       }
     };
@@ -157,7 +228,7 @@ export function ReaderHighlights({ controller, containerRef, renderCount, docume
       active = false;
       for (const color of HIGHLIGHT_COLORS) CSS.highlights.delete(`clavis-pdf-mark-${color}`);
     };
-  }, [containerRef, controller, marks, renderCount, paintVersion, textVersion]);
+  }, [containerRef, controller, marks, renderCount, paintVersion, textVersion, onLookup]);
 
   const mutate = async (task: (id: string) => Promise<ReaderHighlight[]>, saved = false) => {
     if (!documentId || busy) return;
@@ -194,8 +265,9 @@ export function ReaderHighlights({ controller, containerRef, renderCount, docume
     void mutate((id) => store.add(id, next), true);
   };
 
-  const navigate = (mark: ReaderHighlight) => {
+  const navigate = (mark: ReaderHighlight, lookup = false) => {
     pendingNavigation.current = mark;
+    pendingLookup.current = lookup;
     controller.goToPage(mark.page);
     setPaintVersion((version) => version + 1);
   };
@@ -239,48 +311,100 @@ export function ReaderHighlights({ controller, containerRef, renderCount, docume
           {!documentId ? <p role="status">{t('readerHighlightsUnavailable')}</p> : null}
           {marks.length ? (
             <ol className="reader-highlights__list">
-              {marks.map((mark) => (
-                <li key={mark.id}>
-                  <button
-                    type="button"
-                    className="reader-highlights__location"
-                    onClick={() => void navigate(mark)}
-                    title={t('readerHighlightLocation', [
-                      String(mark.page),
-                      String(mark.start + 1),
-                      String(mark.end),
-                    ])}
-                  >
-                    <span
-                      className={`reader-mark-dot reader-mark-dot--${mark.color}`}
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {t('readerHighlightPage', String(mark.page))}
-                      <small>
-                        {mark.start + 1}–{mark.end}
-                      </small>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="reader-highlights__remove"
-                    disabled={busy}
-                    aria-label={t('readerHighlightRemove', String(mark.page))}
-                    onClick={() => void mutate((id) => store.remove(id, mark.id))}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      aria-hidden="true"
+              {marks.map((mark) => {
+                const excerpt = excerpts.get(mark.id);
+                const canLookup =
+                  onLookup !== undefined &&
+                  excerpt !== undefined &&
+                  excerpt.text.length <= MAX_LOOKUP_CHARS;
+                return (
+                  <li key={mark.id} className={`reader-mark reader-mark--${mark.color}`}>
+                    <button
+                      type="button"
+                      className="reader-highlights__location"
+                      onClick={() => void navigate(mark)}
+                      aria-label={t('readerHighlightGoTo', String(mark.page))}
+                      title={t('readerHighlightLocation', [
+                        String(mark.page),
+                        String(mark.start + 1),
+                        String(mark.end),
+                      ])}
                     >
-                      <path d="m7 7 10 10M17 7 7 17" strokeLinecap="round" />
-                    </svg>
-                  </button>
-                </li>
-              ))}
+                      <span className="reader-mark__text" dir="auto">
+                        {excerpt?.text ?? t('readerHighlightPage', String(mark.page))}
+                      </span>
+                      {excerpt?.meaning ? (
+                        <span className="reader-mark__meaning" dir="auto">
+                          {excerpt.meaning}
+                        </span>
+                      ) : null}
+                    </button>
+                    <span className="reader-mark__foot">
+                      <span className="reader-mark__page">
+                        {t('readerHighlightPage', String(mark.page))}
+                      </span>
+                      <span className="reader-mark__actions">
+                        {onReadFrom ? (
+                          <button
+                            type="button"
+                            className="reader-mark__listen"
+                            aria-label={t('readerHighlightListen', String(mark.page))}
+                            title={t('readerHighlightListenShort')}
+                            onClick={() => {
+                              navigate(mark);
+                              onReadFrom(mark.page, mark.start);
+                            }}
+                          >
+                            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                              <path d="M8 5.5a1 1 0 0 1 1.53-.85l9.5 6.5a1 1 0 0 1 0 1.7l-9.5 6.5A1 1 0 0 1 8 18.5v-13Z" />
+                            </svg>
+                          </button>
+                        ) : null}
+                        {canLookup && !excerpt.meaning ? (
+                          <button
+                            type="button"
+                            className="reader-mark__lookup"
+                            disabled={busy}
+                            aria-label={t('readerHighlightLookupLabel', excerpt.text)}
+                            title={t('readerHighlightLookup')}
+                            onClick={() => void navigate(mark, true)}
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <circle cx="11" cy="11" r="7" />
+                              <path d="m16.5 16.5 4 4" />
+                            </svg>
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="reader-highlights__remove"
+                          disabled={busy}
+                          aria-label={t('readerHighlightRemove', String(mark.page))}
+                          onClick={() => void mutate((id) => store.remove(id, mark.id))}
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            aria-hidden="true"
+                          >
+                            <path d="m7 7 10 10M17 7 7 17" strokeLinecap="round" />
+                          </svg>
+                        </button>
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           ) : (
             <p className="reader-highlights__empty">{t('readerHighlightsEmpty')}</p>

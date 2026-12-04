@@ -129,7 +129,7 @@ export function ApiKeySection({ keys, active = true }: ApiKeySectionProps) {
                     </span>
                   </dd>
                   <dt>{t('keyFactKey')}</dt>
-                  <dd>{status.last4 === null ? '' : t('keyEnding', status.last4)}</dd>
+                  <dd>{status.last4 === null ? '' : <KeyEnding last4={status.last4} />}</dd>
                   <dt>{t('keyFactStorage')}</dt>
                   <dd>
                     {status.storage === 'session'
@@ -270,5 +270,20 @@ export function ApiKeySection({ keys, active = true }: ApiKeySectionProps) {
         )}
       </ResourceGate>
     </section>
+  );
+}
+
+/** "Ending in abcd" with the key characters in monospace. Splits the translated sentence around
+ * the placeholder value, so a locale may put the characters anywhere in it. */
+function KeyEnding({ last4 }: { last4: string }) {
+  const text = t('keyEnding', last4);
+  const at = text.lastIndexOf(last4);
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <code className="clavis-code">{last4}</code>
+      {text.slice(at + last4.length)}
+    </>
   );
 }

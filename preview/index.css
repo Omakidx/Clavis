@@ -1,0 +1,156 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6ec;
+  --fg: #222;
+  --muted: #666;
+  --card: #fff;
+  --line: #d9dbc9;
+  --accent: #d97706;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17181a;
+    --fg: #e8e8e6;
+    --muted: #9a9a96;
+    --card: #202225;
+    --line: #34363a;
+    --accent: #f59e0b;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+#app {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+h1 {
+  margin: 0 0 4px;
+  font-size: 28px;
+}
+h2 {
+  margin: 32px 0 6px;
+  font-size: 20px;
+}
+.lead,
+.blurb,
+.hint {
+  color: var(--muted);
+  max-width: 70ch;
+  margin: 4px 0 12px;
+}
+.switcher {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px 16px 16px;
+  margin-top: 20px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+button {
+  font: inherit;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #111;
+  font-weight: 600;
+}
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 14px;
+}
+.extras label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+select {
+  font: inherit;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--fg);
+}
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 20px 0 0;
+}
+.toc a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.cards {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+}
+.cards li {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cards a {
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+.cards a:hover {
+  text-decoration: underline;
+}
+.note {
+  font-size: 13px;
+  color: var(--muted);
+}
+code {
+  font:
+    12px ui-monospace,
+    monospace;
+  color: var(--muted);
+  word-break: break-all;
+}
+footer {
+  margin-top: 40px;
+  color: var(--muted);
+  font-size: 13px;
+}

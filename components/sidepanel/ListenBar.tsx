@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
 import { t } from '../../lib/i18n';
 import type { ListenReport } from '../../lib/selection/ui-api';
 import { Button } from '../common/ui';
+import { StopIcon, VolumeIcon } from './SidePanelIcons';
 
 interface Props {
   report: ListenReport;
@@ -10,6 +12,8 @@ interface Props {
   onStop(): void;
   onToggleSlow(): void;
   onVoiceSettings(): void;
+  /** More toolbar buttons (copy, save) at the end of the same row. */
+  trailing?: ReactNode;
 }
 
 /** What the playback state says, in words (also announced by the panel's live region). */
@@ -42,39 +46,50 @@ export function ListenBar({
   onStop,
   onToggleSlow,
   onVoiceSettings,
+  trailing,
 }: Props) {
   const busy = report.status === 'starting' || report.status === 'playing';
   const slow = slowChoice ?? (report.status === 'playing' ? report.slow : false);
   const message = listenMessage(report);
   return (
-    <div className="sp-listen" role="group" aria-label={t('panelListenGroup')}>
-      <div className="clavis-actions">
-        {busy ? (
-          <Button data-testid="panel-stop" onClick={onStop}>
-            {t('speechStop')}
+    <>
+      <div className="sp-toolbar">
+        <div className="sp-listen sp-seg" role="group" aria-label={t('panelListenGroup')}>
+          {busy ? (
+            <Button className="sp-tool" data-testid="panel-stop" onClick={onStop}>
+              <StopIcon />
+              {t('speechStop')}
+            </Button>
+          ) : (
+            <Button className="sp-tool sp-tool--main" data-testid="panel-listen" onClick={onStart}>
+              <VolumeIcon />
+              {report.status === 'ended' ? t('speechReplay') : t('toolbarListen')}
+            </Button>
+          )}
+          <Button
+            className="sp-tool"
+            data-testid="panel-slow"
+            aria-pressed={slow}
+            onClick={onToggleSlow}
+          >
+            {t('speechSlow')}
           </Button>
-        ) : (
-          <Button variant="primary" data-testid="panel-listen" onClick={onStart}>
-            {report.status === 'ended' ? t('speechReplay') : t('toolbarListen')}
-          </Button>
-        )}
-        <Button data-testid="panel-slow" aria-pressed={slow} onClick={onToggleSlow}>
-          {t('speechSlow')}
-        </Button>
+        </div>
+        {trailing}
       </div>
       {message === '' ? null : (
-        <p className="clavis-hint" data-testid="panel-listen-status">
+        <p className="clavis-hint sp-listen-note" data-testid="panel-listen-status">
           {message}
         </p>
       )}
       {report.status === 'playing' && report.remote ? (
-        <p className="clavis-hint">{t('speechRemoteNote')}</p>
+        <p className="clavis-hint sp-listen-note">{t('speechRemoteNote')}</p>
       ) : null}
       {report.status === 'unavailable' ? (
         <div className="clavis-actions">
           <Button onClick={onVoiceSettings}>{t('speechVoiceSettings')}</Button>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

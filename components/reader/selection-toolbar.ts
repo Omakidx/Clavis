@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser';
 import { capturePdfSelection } from '../../lib/pdf/selection';
 import { createSelectionController } from '../../lib/selection/controller';
 import { createListenController } from '../../lib/selection/listen';
+import { createWordSaver } from '../../lib/selection/save-word';
 import type { ExplainCardApi, ToolbarHandle, ToolbarOptions } from '../../lib/selection/ui-api';
 import { isOpenSelectionMessage } from '../../lib/site-access/messages';
 import type { PdfRef } from '../explanation/backend';
@@ -43,6 +44,8 @@ export function isFromBackground(sender: SenderLike | undefined): boolean {
 export interface ReaderSelectionHandle {
   /** Re-run toolbar placement (after a zoom or render moved the text under a visible toolbar). */
   reposition(): void;
+  /** Explain the current selection, as if its toolbar button was pressed (the highlights panel's Look up). */
+  explainCurrentSelection(): Promise<boolean>;
   stop(): void;
 }
 
@@ -104,6 +107,12 @@ export function mountReaderSelection(
     actions: {
       listen: speech.listen,
       openVoiceSettings: speech.openVoiceSettings,
+      // Save in place (no card): the background looks the word up and keeps it with this PDF's hash.
+      ...createWordSaver({
+        send: (message) => browser.runtime.sendMessage(message),
+        newId: () => crypto.randomUUID(),
+        pdf: () => pdf?.() ?? null,
+      }),
       async explain(context) {
         await (await loadCard()).present(context);
       },
@@ -121,6 +130,7 @@ export function mountReaderSelection(
       // page re-render moves the text without either, so nudge it with a plain resize event.
       win.dispatchEvent(new Event('resize'));
     },
+    explainCurrentSelection: () => controller.openForCurrentSelection({ explain: true }),
     stop() {
       browser.runtime.onMessage.removeListener(onMessage);
       controller.stop();

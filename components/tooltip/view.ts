@@ -19,6 +19,8 @@ export type ButtonName =
   | 'close'
   /** The compact speed toggle next to Speak. */
   | 'slow'
+  /** Look up and save (a word or phrase): the card saves it once its answer has loaded. */
+  | 'save'
   /** "Voice settings" in the no-voice message. */
   | 'voice-settings';
 
@@ -37,6 +39,11 @@ export interface ListenViewState {
   note: string;
 }
 
+/** Where the Save button is: idle, saved (filled bookmark, from the moment it is pressed) or a short error. */
+export interface SaveViewState {
+  status: 'idle' | 'saved' | 'error';
+}
+
 export interface ToolbarViewProps {
   mode: ToolbarMode;
   kind: SelectionKind;
@@ -53,6 +60,9 @@ export interface ToolbarViewProps {
   /** Explain is working (aria-disabled, highlighted) until its action settles. */
   busy: 'explain' | null;
   listen: ListenViewState;
+  /** Offer Save: a word or phrase the library can keep, in a host that can explain. */
+  savable?: boolean;
+  save?: SaveViewState;
   /** Text for the polite live region; empty when there is nothing to announce. */
   live: string;
   /** `event` is the click that triggered it; the shell ignores untrusted (page-made) ones. */
@@ -69,12 +79,18 @@ export type CreateElement<N> = (
   ...children: Array<N | string | null>
 ) => N;
 
+const SAVE_LABEL = {
+  idle: 'toolbarSave',
+  saved: 'cardSaved',
+  error: 'toolbarSaveFailed',
+} as const;
+
 const COUNT = LIMITS.maxSelectionChars.toLocaleString();
 
 export function toolbarView<N>(props: ToolbarViewProps, h: CreateElement<N>): N {
   const { mode, card, trimmed } = props;
 
-  const button = (name: ButtonName, label: string, icon?: 'lookup' | 'speak'): N =>
+  const button = (name: ButtonName, label: string, icon?: 'lookup' | 'speak' | 'save'): N =>
     h(
       'button',
       {
@@ -150,7 +166,28 @@ export function toolbarView<N>(props: ToolbarViewProps, h: CreateElement<N>): N 
             : null,
         );
 
-  const toolbar = (...buttons: N[]): N =>
+  const saveButton = (): N => {
+    const status = props.save?.status ?? 'idle';
+    const label = t(SAVE_LABEL[status]);
+    return h(
+      'button',
+      {
+        type: 'button',
+        className: 'button button--save',
+        'data-action': 'save',
+        // The visible "Save" is short; the accessible name says what it saves.
+        'aria-label': status === 'idle' ? t('cardSave') : label,
+        'aria-pressed': status === 'saved' ? 'true' : 'false',
+        'data-state': status === 'error' ? 'error' : null,
+        title: t('toolbarSaveHint'),
+        onClick: (event: Event) => props.onAction('save', event),
+      },
+      toolbarIcon('save', h),
+      label,
+    );
+  };
+
+  const toolbar = (...buttons: Array<N | null>): N =>
     h(
       'div',
       {
@@ -190,7 +227,12 @@ export function toolbarView<N>(props: ToolbarViewProps, h: CreateElement<N>): N 
     },
     head,
     mode === 'actions'
-      ? toolbar(button('explain', t('toolbarExplain'), 'lookup'), listenButton(), slowButton())
+      ? toolbar(
+          button('explain', t('toolbarExplain'), 'lookup'),
+          props.savable ? saveButton() : null,
+          listenButton(),
+          slowButton(),
+        )
       : mode === 'too-long'
         ? toolbar(button('trim', t('toolbarUseFirst', COUNT)))
         : null,

@@ -33,9 +33,37 @@
   background: var(--danger);
 }
 
+:is(.clavis-page, .reader) .clavis-button--info {
+  background: linear-gradient(135deg, rgb(24 90 200 / 100%), rgb(24 90 200 / 88%));
+  color: #ffffff;
+}
+
+:is(.clavis-page, .reader) .clavis-button--info:hover:not(:disabled),
+:is(.clavis-page, .reader) .clavis-button--info:focus-visible:not(:disabled) {
+  background: rgb(24 90 200);
+}
+
 :is(.clavis-page, .reader) .clavis-button--link {
   background: rgb(255 255 255 / 35%);
   color: var(--link);
+}
+
+/* A link-style button inside running text: no pill, black underlined text like a plain link. */
+:is(.clavis-page, .reader) .clavis-button.clavis-inline-link,
+:is(.clavis-page, .reader) .clavis-button.clavis-inline-link:hover:not(:disabled) {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: var(--fg);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 .clavis-page .clavis-notice {
@@ -56,7 +84,7 @@
 
 :is(.clavis-page, .reader) .clavis-select {
   width: min(100%, 340px);
-  border-radius: 999px;
+  border-radius: var(--radius-field);
   padding-inline: 16px;
   background-color: rgb(255 255 255 / 40%);
 }
@@ -94,7 +122,7 @@
     margin-block: 6px;
     padding: 6px;
     border: 1px solid rgb(220 224 207 / 70%);
-    border-radius: 16px;
+    border-radius: calc(var(--radius-field) + 2px);
     width: max-content;
     min-width: 0;
     max-width: min(340px, calc(100vw - 32px));
@@ -184,7 +212,8 @@
 }
 
 .clavis-page .clavis-choice {
-  border-radius: 999px;
+  /* A pill on one line (half the 34px height is below this); soft corners once the text wraps. */
+  border-radius: var(--radius-lg);
   align-items: center;
   gap: 10px;
   border-color: rgb(220 224 207 / 75%);
@@ -299,17 +328,17 @@
   background: var(--surface);
 }
 
-.clavis-page .clavis-button--voice-test {
+.clavis-page :is(.clavis-button--voice-test, .clavis-button--icon) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.clavis-button--voice-test svg {
+:is(.clavis-button--voice-test, .clavis-button--icon) svg {
   flex: none;
 }
 
-.clavis-page .clavis-input {
-  border-radius: 999px;
+:is(.clavis-page, .reader) .clavis-input {
+  border-radius: var(--radius-field);
 }
 
 /* Compact shared fields with room for the label and chevron. */
@@ -317,4 +346,22 @@
 .clavis-page .clavis-choice {
   min-height: 34px;
   padding-block: 4px;
+}
+
+/* Fields that sit next to a pill button (website address, Groq key): fully rounded to match. */
+.clavis-page .clavis-input.clavis-input--pill {
+  border-radius: 999px;
+  padding-inline: 16px;
+}
+
+/* A round button that shows only its icon; the label lives in aria-label and title. */
+:is(.clavis-page, .reader) .clavis-button.clavis-button--icon-only {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
 }

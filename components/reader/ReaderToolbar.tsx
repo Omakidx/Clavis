@@ -1,5 +1,13 @@
 import { useState, type FormEvent, type Ref } from 'react';
-import { ChevronIcon, ZoomIcon } from '../common/NavigationIcons';
+import {
+  ArrowIcon,
+  CloseIcon,
+  FolderOpenIcon,
+  HighlighterIcon,
+  MinusIcon,
+  PlusIcon,
+  SearchIcon,
+} from './ReaderIcons';
 import { t } from '../../lib/i18n';
 import type { PdfReaderController, ViewStatus } from '../../lib/pdf/controller';
 import { FIT_WIDTH, ZOOM_PRESETS } from '../../lib/pdf/limits';
@@ -64,22 +72,7 @@ export function ReaderToolbar({
           title={t('readerOpen')}
           onClick={onOpen}
         >
-          <svg
-            className="reader-toolbar__small-icon"
-            viewBox="0 0 20 20"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <path
-              d="M2.5 5.5h5l1.5 2h8.5v7.5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 2.5 15V5.5Z"
-              strokeLinejoin="round"
-            />
-            <path d="M10 11.5h5m-2.5-2.5v5" strokeLinecap="round" />
-          </svg>
+          <FolderOpenIcon />
           <span className="reader-toolbar__action-text">{t('readerOpen')}</span>
         </button>
         <button
@@ -90,18 +83,7 @@ export function ReaderToolbar({
           aria-label={t('readerClose')}
           title={t('readerClose')}
         >
-          <svg
-            className="reader-toolbar__small-icon"
-            viewBox="0 0 20 20"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <path d="M4 4l12 12M16 4 4 16" strokeLinecap="round" />
-          </svg>
+          <CloseIcon />
           <span className="reader-toolbar__action-text">{t('readerClose')}</span>
         </button>
       </div>
@@ -115,7 +97,7 @@ export function ReaderToolbar({
           aria-label={t('readerPrevPage')}
           title={t('readerPrevPage')}
         >
-          <ChevronIcon direction="left" />
+          <ArrowIcon direction="left" />
         </button>
         <form className="reader-toolbar__page" onSubmit={commitPage} noValidate>
           <input
@@ -141,7 +123,7 @@ export function ReaderToolbar({
           aria-label={t('readerNextPage')}
           title={t('readerNextPage')}
         >
-          <ChevronIcon direction="right" />
+          <ArrowIcon direction="right" />
         </button>
       </div>
 
@@ -154,7 +136,7 @@ export function ReaderToolbar({
           aria-label={t('readerZoomOut')}
           title={t('readerZoomOut')}
         >
-          <ZoomIcon direction="out" />
+          <MinusIcon />
         </button>
         <select
           className="clavis-select reader-input reader-input--zoom"
@@ -186,7 +168,7 @@ export function ReaderToolbar({
           aria-label={t('readerZoomIn')}
           title={t('readerZoomIn')}
         >
-          <ZoomIcon direction="in" />
+          <PlusIcon />
         </button>
         <button
           type="button"
@@ -212,19 +194,7 @@ export function ReaderToolbar({
           onClick={onToggleFind}
           data-testid="find-toggle"
         >
-          <svg
-            className="reader-toolbar__small-icon"
-            viewBox="0 0 20 20"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <circle cx="8.5" cy="8.5" r="5.5" />
-            <path d="m12.5 12.5 4 4" strokeLinecap="round" />
-          </svg>
+          <SearchIcon />
           <span className="reader-toolbar__action-text">{t('readerFindToggle')}</span>
         </button>
         <button
@@ -237,19 +207,7 @@ export function ReaderToolbar({
           onClick={onToggleHighlights}
           data-testid="highlights-toggle"
         >
-          <svg
-            className="reader-toolbar__small-icon"
-            viewBox="0 0 20 20"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <path d="m11.5 3.5 5 5-7 7H4.5v-5l7-7Z" strokeLinejoin="round" />
-            <path d="M3 17.5h14" strokeLinecap="round" />
-          </svg>
+          <HighlighterIcon />
           <span className="reader-toolbar__action-text">{t('readerHighlightsToggle')}</span>
         </button>
       </div>

@@ -14,7 +14,11 @@ const handles: { stop: ReturnType<typeof vi.fn>; reposition: ReturnType<typeof v
 beforeEach(() => {
   handles.length = 0;
   mount.mockReset().mockImplementation(() => {
-    const handle = { stop: vi.fn(), reposition: vi.fn() };
+    const handle = {
+      stop: vi.fn(),
+      reposition: vi.fn(),
+      explainCurrentSelection: vi.fn(async () => false),
+    };
     handles.push(handle);
     return handle;
   });

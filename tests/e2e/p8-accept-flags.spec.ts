@@ -309,7 +309,7 @@ test('FR-043 is absent: explaining the same text again asks Groq again, and noth
     const records: Record<string, unknown[]> = {};
     if (names.includes('clavis-data')) {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const open = indexedDB.open('clavis-data', 1);
+        const open = indexedDB.open('clavis-data');
         open.onsuccess = () => resolve(open.result);
         open.onerror = () => reject(open.error);
       });

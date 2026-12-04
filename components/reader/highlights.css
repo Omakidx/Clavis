@@ -9,12 +9,20 @@
 }
 
 .reader-highlights summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px 18px;
-  font-weight: 650;
+  padding: 14px 16px 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
   list-style: none;
 }
@@ -31,16 +39,21 @@
 }
 .reader-highlights__count {
   margin-inline-start: auto;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--muted);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .reader-highlights__body {
-  padding: 0 18px 18px;
+  padding: 0 16px 16px;
 }
 .reader-highlights__hint,
 .reader-highlights__local {
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   color: var(--muted);
   line-height: 1.5;
 }
@@ -49,35 +62,55 @@
   font-size: 0.75rem;
 }
 .reader-highlights__palette {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
 }
+
 .reader-swatch {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid transparent;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
 }
+
 .reader-swatch span {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  border: 1px solid rgb(0 0 0 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%);
+  transition: transform 120ms;
 }
-.reader-swatch:hover:not(:disabled) {
-  border-color: var(--muted);
+
+.reader-swatch:hover:not(:disabled) span,
+.reader-swatch:focus-visible span {
+  transform: scale(1.3);
 }
+
+.reader-swatch:focus-visible {
+  outline: 0;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
 .reader-swatch:disabled {
-  opacity: 0.4;
   cursor: default;
 }
+
+.reader-swatch:disabled span {
+  opacity: 0.55;
+}
+
 .reader-swatch--yellow span,
 .reader-mark-dot--yellow {
   background: #f3ce54;
@@ -99,65 +132,171 @@
   color: var(--muted);
   line-height: 1.6;
 }
+
+/* ---- One sticky note per mark, in the mark's colour, torn along the bottom ------------- */
+
 .reader-highlights__list {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0;
-}
-.reader-highlights__list li {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-block: 4px;
-  border-bottom: 1px solid var(--border);
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 0 0 4px;
+  list-style: none;
 }
+
+.reader-mark {
+  --note: color-mix(in srgb, var(--mark) 30%, var(--bg));
+  --note-ink: color-mix(in srgb, var(--mark) 55%, var(--fg));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px 5px;
+  border-radius: 2px 2px 0 0;
+  font-size: 0.8125rem;
+  background: var(--note);
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 5%),
+    0 4px 10px rgb(0 0 0 / 8%);
+}
+
+/* The torn edge: a row of downward teeth in the note's own colour, drawn just below it. */
+.reader-mark::after {
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  left: 0;
+  height: 4px;
+  background: conic-gradient(from 315deg at 50% 100%, var(--note) 0 90deg, transparent 0) 0 0 / 8px
+    4px repeat-x;
+  content: '';
+}
+
+.reader-mark--yellow {
+  --mark: #f3ce54;
+}
+.reader-mark--green {
+  --mark: #8bc69a;
+}
+.reader-mark--blue {
+  --mark: #8ab8e8;
+}
+.reader-mark--pink {
+  --mark: #e99bb8;
+}
+
 .reader-highlights__location {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  padding: 10px 0;
-  text-align: start;
+  padding: 0;
   border: 0;
-  color: var(--fg);
+  border-radius: 4px;
   background: transparent;
+  color: var(--fg);
   cursor: pointer;
   font: inherit;
+  text-align: start;
 }
-.reader-highlights__location small {
-  display: block;
-  color: var(--muted);
-  margin-top: 4px;
+
+.reader-highlights__location:hover .reader-mark__text {
+  text-decoration: underline;
+  text-decoration-color: var(--note-ink);
+  text-underline-offset: 3px;
+}
+
+.reader-mark__text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.reader-mark__meaning {
+  display: -webkit-box;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--fg) 72%, var(--note));
   font-size: 0.75rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
-.reader-mark-dot {
-  flex-shrink: 0;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+
+.reader-mark__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 1px;
+  padding-top: 3px;
+  border-top: 1px dashed color-mix(in srgb, var(--mark) 60%, transparent);
 }
+
+.reader-mark__page {
+  color: var(--note-ink);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.reader-mark__actions {
+  display: flex;
+  flex: none;
+  gap: 1px;
+  margin-inline-end: -4px;
+}
+
+.reader-mark__listen,
+.reader-mark__lookup,
 .reader-highlights__remove {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 5px;
   background: transparent;
-  color: var(--muted);
+  color: var(--note-ink);
   cursor: pointer;
 }
-.reader-highlights__remove:hover {
+
+.reader-mark__listen:hover:not(:disabled),
+.reader-mark__lookup:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  color: var(--fg);
+}
+
+.reader-highlights__remove:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
   color: var(--danger);
-  background: var(--danger-bg);
 }
+
+.reader-mark__listen svg,
+.reader-mark__lookup svg,
 .reader-highlights__remove svg {
-  width: 18px;
-  height: 18px;
+  width: 13px;
+  height: 13px;
 }
-.reader-highlights__clear {
+
+.reader .reader-highlights__clear {
   margin-top: 12px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.reader .reader-highlights__clear:hover:not(:disabled) {
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 .reader-highlights__status {
   color: var(--success);

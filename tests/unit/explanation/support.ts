@@ -1,5 +1,7 @@
 import type {
   BackendReply,
+  ChatBackend,
+  ChatReply,
   ExplainBackend,
   PdfRef,
   SaveOutcome,
@@ -160,7 +162,32 @@ export function createFakeBackend() {
     },
     translationLanguage: () => Promise.resolve(state.language),
   };
-  return { backend, calls, cancelled, settings, handoffs, state, saves, removed, library, saving };
+  /** The card's chat (opt in: `fake.backend.chat = fake.chat.backend`). */
+  const chat = {
+    asks: [] as Array<{ requestId: string; text: string; message: string }>,
+    cancelled: [] as string[],
+    next: { kind: 'answer', text: 'It comes from Old Norse.' } as ChatReply,
+    backend: {
+      ask(requestId, text, message) {
+        chat.asks.push({ requestId, text, message });
+        return Promise.resolve(chat.next);
+      },
+      cancel: (requestId) => void chat.cancelled.push(requestId),
+    } as ChatBackend,
+  };
+  return {
+    backend,
+    chat,
+    calls,
+    cancelled,
+    settings,
+    handoffs,
+    state,
+    saves,
+    removed,
+    library,
+    saving,
+  };
 }
 
 export const flush = async (): Promise<void> => {

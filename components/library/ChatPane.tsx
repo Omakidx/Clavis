@@ -10,6 +10,7 @@ import { libraryApi } from '../../lib/ui-client/library-api';
 import { openSettingsAt, openSettingsPage } from '../../lib/ui-client/navigation';
 import { Button, ErrorNotice, LiveStatus } from '../common/ui';
 import { useLocalData } from './data';
+import { ChatIcon } from './LibraryIcons';
 
 interface Props {
   wordKey: string;
@@ -129,7 +130,10 @@ export function ChatPane({ wordKey, word }: Props) {
       aria-labelledby="library-chat-title"
       data-testid="library-chat"
     >
-      <h3 id="library-chat-title">{t('libraryChatTitle')}</h3>
+      <h3 id="library-chat-title" className="library-heading">
+        <ChatIcon />
+        {t('libraryChatTitle')}
+      </h3>
       {messages.length === 0 && state.status === 'ready' ? (
         <p className="clavis-muted">{t('libraryChatIntro')}</p>
       ) : null}

@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { Button, ErrorNotice, LiveStatus, Notice } from '../../components/common/ui';
 import { syncLine } from '../../components/account/sync-line';
+import {
+  BookmarkIcon,
+  ExplainIcon,
+  LibraryIcon,
+  PdfIcon,
+  SignInIcon,
+  SyncIcon,
+} from '../../components/common/Icons';
 import { Page } from '../../components/common/Page';
 import { SiteAccessHelp } from '../../components/settings/SiteAccessHelp';
 import { FEATURES } from '../../lib/config/constants';
@@ -83,17 +91,33 @@ function AccountRow() {
           <p data-testid="popup-account-email">
             {t('accountSignedInAs', data.email ?? data.displayName ?? '')}
           </p>
-          <p>{syncLine(data.sync)}</p>
-          <Button disabled={busy || data.sync.state === 'syncing'} onClick={() => void syncNow()}>
-            {t('popupAccountSyncNow')}
-          </Button>
+          <div className="clavis-popup__sync">
+            <p>{syncLine(data.sync)}</p>
+            <Button
+              variant="info"
+              className="clavis-button--icon-only"
+              aria-label={t('popupAccountSyncNow')}
+              title={t('popupAccountSyncNow')}
+              disabled={busy || data.sync.state === 'syncing'}
+              onClick={() => void syncNow()}
+            >
+              <SyncIcon />
+            </Button>
+          </div>
         </>
       ) : (
         <>
-          <Button disabled={busy} onClick={() => void signIn()} data-testid="popup-account-sign-in">
+          <Button
+            variant="info"
+            className="clavis-button--icon"
+            disabled={busy}
+            onClick={() => void signIn()}
+            data-testid="popup-account-sign-in"
+          >
+            <SignInIcon />
             {busy ? t('accountSigningIn') : t('popupAccountSignIn')}
           </Button>
-          <p className="clavis-popup__hint">{t('accountMergeNotice')}</p>
+          <p className="clavis-popup__hint">{t('popupSyncHint')}</p>
           {failed ? (
             <LiveStatus message={t('errSignInFailed')} tone="warning" role="alert" />
           ) : null}
@@ -102,6 +126,14 @@ function AccountRow() {
     </section>
   );
 }
+
+/** Each popup action has its own icon and colour (popup.css). */
+const POPUP_BTN = {
+  explain: 'clavis-button--icon clavis-popup__btn clavis-popup__btn--explain',
+  pdf: 'clavis-button--icon clavis-popup__btn clavis-popup__btn--pdf',
+  words: 'clavis-button--icon clavis-popup__btn clavis-popup__btn--words',
+  library: 'clavis-button--icon clavis-popup__btn clavis-popup__btn--library',
+} as const;
 
 type InjectState = 'idle' | 'busy' | 'no-selection' | 'restricted' | 'no-access' | 'failed';
 
@@ -198,7 +230,8 @@ export function App() {
       <div className="clavis-popup">
         <section className="clavis-popup__actions" aria-label={t('popupActionsLabel')}>
           {onPdfTab ? (
-            <Button variant="primary" onClick={openReader}>
+            <Button variant="primary" className={POPUP_BTN.pdf} onClick={openReader}>
+              <PdfIcon />
               {t('popupOpenReader')}
             </Button>
           ) : (
@@ -206,12 +239,17 @@ export function App() {
               {fixAction}
               <Button
                 variant={fixAction === null ? 'primary' : 'default'}
+                className={POPUP_BTN.explain}
                 disabled={inject === 'busy'}
                 onClick={onExplainHere}
               >
+                <ExplainIcon />
                 {inject === 'busy' ? t('popupInjectBusy') : t('popupInjectButton')}
               </Button>
-              <Button onClick={openReader}>{t('popupOpenReader')}</Button>
+              <Button className={POPUP_BTN.pdf} onClick={openReader}>
+                <PdfIcon />
+                {t('popupOpenReader')}
+              </Button>
             </>
           )}
           {onPdfTab ? fixAction : null}
@@ -264,7 +302,11 @@ export function App() {
           <Notice testId="popup-pdf-help">
             <h2 className="clavis-notice__title">{t('popupPdfTitle')}</h2>
             <p>{t('popupPdfBody')}</p>
-            <Button variant="link" onClick={() => openSection('pdfHelp')}>
+            <Button
+              variant="link"
+              className="clavis-inline-link"
+              onClick={() => openSection('pdfHelp')}
+            >
               {t('popupPdfHelp')}
             </Button>
           </Notice>
@@ -283,12 +325,18 @@ export function App() {
         {FEATURES.accountSync ? <AccountRow /> : null}
 
         <div className="clavis-actions" data-testid="popup-library">
-          <Button onClick={() => openLibrary()}>{t('popupSavedWords')}</Button>
-          <Button onClick={() => openLibrary('documents')}>{t('popupLibrary')}</Button>
+          <Button className={POPUP_BTN.words} onClick={() => openLibrary()}>
+            <BookmarkIcon />
+            {t('popupSavedWords')}
+          </Button>
+          <Button className={POPUP_BTN.library} onClick={() => openLibrary('documents')}>
+            <LibraryIcon />
+            {t('popupLibrary')}
+          </Button>
         </div>
 
         <footer className="clavis-popup__footer">
-          <Button variant="link" onClick={openSettings}>
+          <Button variant="link" className="clavis-inline-link" onClick={openSettings}>
             {t('popupSettings')}
           </Button>
         </footer>

@@ -299,9 +299,34 @@ test.describe('title, close and what is forgotten', () => {
     // The file itself is kept nowhere the page can write. Since Clavis Sync P1 the reader remembers
     // WHERE you stopped (docs/clavis-sync-design.md 7.3): one small record per file in IndexedDB,
     // keyed by the SHA-256 of the bytes, with the title, page count, size and position. No bytes,
-    // no text, no cache, no other storage.
+    // no text, no cache, no other storage. The one derived image is the library cover: page 1 as a
+    // small WebP/JPEG in its own device-only `covers` store (see below).
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async () =>
+            (await indexedDB.databases()).some((d) => d.name === 'clavis-data') &&
+            (await new Promise<number>((resolve) => {
+              const open = indexedDB.open('clavis-data');
+              open.onsuccess = () => {
+                const db = open.result;
+                const request = db.transaction('covers').objectStore('covers').count();
+                request.onsuccess = () => {
+                  db.close();
+                  resolve(request.result);
+                };
+                request.onerror = () => {
+                  db.close();
+                  resolve(0);
+                };
+              };
+              open.onerror = () => resolve(0);
+            })),
+        ),
+      )
+      .toBe(1);
     const stored = await page.evaluate(async () => {
-      const open = indexedDB.open('clavis-data', 1);
+      const open = indexedDB.open('clavis-data');
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         open.onsuccess = () => resolve(open.result);
         open.onerror = () => reject(open.error);
@@ -320,6 +345,12 @@ test.describe('title, close and what is forgotten', () => {
         documents: await read('documents'),
         highlights: await read('highlights'),
         fileHandoff: await read('fileHandoff'),
+        covers: (await read('covers')).map((cover) => ({
+          keys: Object.keys(cover).sort(),
+          type: (cover['blob'] as Blob).type,
+          bytes: (cover['blob'] as Blob).size,
+          fingerprint: cover['fingerprint'],
+        })),
       };
       db.close();
       return result;
@@ -333,6 +364,15 @@ test.describe('title, close and what is forgotten', () => {
       fileHandoff: [],
     });
     expect(stored.documents).toHaveLength(1);
+    // The cover is a small image keyed by the document, with no sync fields and none of the PDF's text.
+    expect(stored.covers).toHaveLength(1);
+    expect(stored.covers[0]).toMatchObject({
+      keys: ['blob', 'createdAt', 'fingerprint', 'height', 'width'],
+      fingerprint: stored.documents[0]!['fingerprint'],
+    });
+    expect(['image/webp', 'image/jpeg']).toContain(stored.covers[0]!.type);
+    expect(stored.covers[0]!.bytes).toBeGreaterThan(0);
+    expect(stored.covers[0]!.bytes).toBeLessThan(40 * 1024);
     expect(Object.keys(stored.documents[0]!).sort()).toEqual(
       [
         'clientModifiedAt',

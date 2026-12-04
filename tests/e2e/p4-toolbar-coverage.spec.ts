@@ -220,7 +220,9 @@ test.describe('keyboard entry and frames Clavis cannot enter', () => {
       await tb(page).waitShown();
       expect(await tb(page).focusedAction()).toBe('explain');
 
-      // The visible order is Lookup, Speak, then speed.
+      // The visible order is Lookup, Save (a word or phrase), Speak, then speed.
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => tb(page).focusedAction()).toBe('save');
       await page.keyboard.press('ArrowRight');
       await expect.poll(() => tb(page).focusedAction()).toBe('listen');
       await page.keyboard.press('ArrowRight');

@@ -83,6 +83,7 @@ export function DoneStep({ settings, keys }: StepContext) {
               {t('onbSyncLine')}{' '}
               <Button
                 variant="link"
+                className="clavis-inline-link"
                 onClick={() => openExtensionPage('/options.html', 'section-account')}
               >
                 {t('onbSyncLink')}

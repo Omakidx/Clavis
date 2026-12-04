@@ -125,6 +125,8 @@ export function createExplainCard(overrides: Partial<CardDeps> = {}): ExplainCar
 
   /** Which `present` call owns the card now; an older run's late abort must not remove a newer card. */
   let run = 0;
+  /** The toolbar's Save asked for "look up and save"; the card takes it once, when it is drawn. */
+  let autoSavePending = false;
 
   return {
     async present(context: RunContext): Promise<void> {
@@ -132,6 +134,7 @@ export function createExplainCard(overrides: Partial<CardDeps> = {}): ExplainCar
       if (surface === undefined) throw new Error('The card needs a toolbar surface');
       if (signal.aborted) return;
       const mine = (run += 1);
+      autoSavePending = context.autoSave === true;
       cleanupRun?.();
       cleanupRun = null;
       clearTimeout(pendingDetach);
@@ -235,6 +238,21 @@ export function createExplainCard(overrides: Partial<CardDeps> = {}): ExplainCar
                   remove: (key: string) => words.remove(key),
                 },
               }),
+          // Asking about the word is only for the card of the selection itself, and needs saving.
+          ...(words === undefined || frames.length > 1 || deps.backend.chat === undefined
+            ? {}
+            : { chat: deps.backend.chat }),
+          // Only the first card of the selection (not a word looked up inside the answer) is saved.
+          ...(words === undefined || frames.length > 1
+            ? {}
+            : {
+                takeAutoSave: () => {
+                  const pending = autoSavePending;
+                  autoSavePending = false;
+                  return pending;
+                },
+              }),
+          ...(surface.savedChanged === undefined ? {} : { savedChanged: surface.savedChanged }),
           reposition: () => {
             refit();
             surface.reposition();

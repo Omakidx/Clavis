@@ -121,7 +121,7 @@ describe('SAVE_WORD source derivation (never from the payload for webpages)', ()
 
   it("takes a content script's source from sender.tab, reduced to origin + path", async () => {
     await h.call(save(), {
-      ...contentSender(5, 'https://frame.example/embed'),
+      ...contentSender(5, 'https://news.example/embed'),
       tab: {
         id: 5,
         url: 'https://news.example/a/story?token=SECRET&x=1#section',
@@ -136,12 +136,14 @@ describe('SAVE_WORD source derivation (never from the payload for webpages)', ()
     expect(JSON.stringify(await listWords())).not.toContain('SECRET');
   });
 
-  it('keeps no address for a tab that is not http(s) or has none', async () => {
-    await h.call(save(), {
-      ...contentSender(5),
-      tab: { id: 5, url: 'file:///etc/passwd' },
-    } as never);
-    expect(await sourceOf()).toEqual({ kind: 'webpage', url: null, title: null });
+  it('saves nothing from a tab whose address is not http(s) (the frame cannot be matched to it)', async () => {
+    expect(
+      await h.call(save(), {
+        ...contentSender(5),
+        tab: { id: 5, url: 'file:///etc/passwd' },
+      } as never),
+    ).toMatchObject({ ok: false, error: { code: 'PERMISSION_DENIED' } });
+    expect(await listWords()).toEqual([]);
   });
 
   it('refuses a pdf part from a content script, the practice page and the side panel', async () => {
@@ -470,7 +472,7 @@ describe('incognito saves keep no source address (L-2)', () => {
   it('a content sender in an incognito tab stores url and title as null', async () => {
     const h = createHarness();
     await h.call(save(), {
-      ...contentSender(5),
+      ...contentSender(5, 'https://secret.example/p'),
       tab: { id: 5, url: 'https://secret.example/p', title: 'Private', incognito: true },
     } as never);
     expect((await listWords())[0]).toMatchObject({
@@ -497,7 +499,7 @@ describe('titles are cut by code points (L-3)', () => {
   it('a 301-emoji tab title keeps whole surrogate pairs and fits the shared limit', async () => {
     const h = createHarness();
     await h.call(save(), {
-      ...contentSender(5),
+      ...contentSender(5, 'https://e.example/p'),
       tab: { id: 5, url: 'https://e.example/p', title: '😀'.repeat(301) },
     } as never);
     const title = (await listWords())[0]!.source as { title: string };

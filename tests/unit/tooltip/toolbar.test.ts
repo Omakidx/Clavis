@@ -55,7 +55,7 @@ function panel(): HTMLElement {
   return shadow().querySelector('[data-clavis="panel"]') as HTMLElement;
 }
 function button(
-  action: 'listen' | 'explain' | 'trim' | 'close' | 'slow' | 'voice-settings',
+  action: 'listen' | 'explain' | 'save' | 'trim' | 'close' | 'slow' | 'voice-settings',
 ): HTMLButtonElement {
   return shadow().querySelector(`button[data-action="${action}"]`) as HTMLButtonElement;
 }
@@ -122,7 +122,7 @@ describe('toolbar shell', () => {
       Array.from(shadow().querySelectorAll('[role="toolbar"] button'), (item) =>
         item.getAttribute('data-action'),
       ),
-    ).toEqual(['explain', 'listen', 'slow']);
+    ).toEqual(['explain', 'save', 'listen', 'slow']);
     expect(button('explain').querySelector('[data-icon="lookup"] path')).not.toBeNull();
     expect(button('listen').querySelector('[data-icon="speak"] path')).not.toBeNull();
     expect(button('slow').getAttribute('aria-label')).toBe('speechSpeedToggle');
@@ -256,6 +256,8 @@ describe('toolbar shell', () => {
     const press = (key: string): void => {
       shadow().activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     };
+    press('ArrowRight');
+    expect(shadow().activeElement).toBe(button('save'));
     press('ArrowRight');
     expect(shadow().activeElement).toBe(button('listen'));
     press('ArrowRight');
@@ -756,7 +758,7 @@ describe('keyboard and focus (FR-016)', () => {
     handle.show(capture('bank'));
     handle.focus();
     press('ArrowLeft');
-    expect(shadow().activeElement).toBe(button('listen'));
+    expect(shadow().activeElement).toBe(button('save'));
     press('ArrowRight');
     expect(shadow().activeElement).toBe(button('explain'));
   });
@@ -1182,7 +1184,7 @@ describe('card surface (the separately loaded explanation card, Phase 5)', () =>
       openWithControls();
       button('explain').focus();
       press('ArrowRight');
-      expect(shadow().activeElement).toBe(button('listen'));
+      expect(shadow().activeElement).toBe(button('save'));
       press('End');
       expect(shadow().activeElement).toBe(button('slow'));
     });

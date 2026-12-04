@@ -55,6 +55,10 @@ const CONTENT_ROUTES = [
   'SAVE_WORD',
   'UNSAVE_WORD',
   'GET_WORD_SAVED',
+  // The toolbar's in-place Save and the card's chat (S-05 still holds: only the extension sends).
+  'SAVE_WORD_LOOKUP',
+  'CARD_CHAT_SEND',
+  'CARD_CHAT_CANCEL',
 ] as const;
 /** Chat about a saved word (S-05: library only) and the sync nudge (pages that write local data). */
 const LIBRARY_ROUTES = ['WORD_CHAT_SEND', 'WORD_CHAT_CANCEL'] as const;
@@ -242,6 +246,25 @@ describe('the route table, against the policy', () => {
     }
   });
 
+  it('the toolbar Save (SAVE_WORD_LOOKUP) and the card chat (CARD_CHAT_*) are for web pages, the practice page and the reader, and never the panel, the library or Settings', () => {
+    const web = [
+      'content',
+      'content (iframe of a web page)',
+      'content (about:blank frame of a web page)',
+    ];
+    for (const [name, sender] of Object.entries(SENDERS)) {
+      const allowed = allowedFor(sender);
+      expect(allowed.includes('SAVE_WORD_LOOKUP'), `SAVE_WORD_LOOKUP for ${name}`).toBe(
+        web.includes(name) || name === 'practice' || name === 'reader',
+      );
+      for (const route of ['CARD_CHAT_SEND', 'CARD_CHAT_CANCEL']) {
+        expect(allowed.includes(route), `${route} for ${name}`).toBe(
+          web.includes(name) || name === 'practice' || name === 'reader',
+        );
+      }
+    }
+  });
+
   it('only the library may chat about a saved word, and it reaches no key, settings (but ACCEPT_DISCLOSURE), voice or inject route', () => {
     for (const [name, sender] of Object.entries(SENDERS)) {
       const allowed = allowedFor(sender);
@@ -258,6 +281,11 @@ describe('the route table, against the policy', () => {
     expect(allowed).not.toContain('AI_EXPLAIN');
     expect(allowed).not.toContain('OPEN_SIDE_PANEL');
     expect(allowed).not.toContain('SAVE_WORD');
+    // Pronounce on a saved word: speech with the saved voice and rate, never a voice list.
+    expect(allowed).toEqual(
+      expect.arrayContaining(['TTS_SPEAK', 'TTS_STOP', 'GET_PUBLIC_SETTINGS']),
+    );
+    expect(allowed).not.toContain('GET_VOICES');
   });
 
   it('SYNC_KICK is for the pages that write local data: reader, library, options', () => {

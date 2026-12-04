@@ -1,5 +1,17 @@
+/* Popup: the content sits on a rounded card with a dotted background, inset from Chrome's
+ * popup window (Chrome draws the window frame, so its own corners cannot be rounded). */
 .clavis-page--narrow:has(.clavis-popup) {
+  margin: 8px;
   padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--muted) 12%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 12px 12px;
+  box-shadow: 0 4px 16px rgb(37 40 32 / 8%);
 }
 
 .clavis-page:has(.clavis-popup) .clavis-page__title {
@@ -56,4 +68,74 @@
   margin-top: var(--space-3);
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
+}
+
+/* Sync status with an icon-only "Sync now" button on its right. */
+.clavis-popup__sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.clavis-popup__sync p {
+  margin: 0;
+  min-width: 0;
+}
+
+/* Popup actions: icon + label, centred, one colour per action. White text on each colour
+ * keeps at least 4.5:1 contrast across the whole gradient. */
+.clavis-page .clavis-popup .clavis-button.clavis-popup__btn {
+  justify-content: center;
+  width: 100%;
+}
+
+.clavis-page .clavis-popup .clavis-button.clavis-popup__btn--pdf {
+  background: linear-gradient(135deg, rgb(190 40 70), rgb(190 40 70 / 90%));
+  color: #ffffff;
+}
+
+.clavis-page .clavis-popup .clavis-button.clavis-popup__btn--words {
+  background: linear-gradient(135deg, rgb(21 122 70), rgb(21 122 70 / 90%));
+  color: #ffffff;
+}
+
+.clavis-page .clavis-popup .clavis-button.clavis-popup__btn--library {
+  background: linear-gradient(135deg, rgb(104 62 190), rgb(104 62 190 / 90%));
+  color: #ffffff;
+}
+
+.clavis-page .clavis-popup .clavis-button.clavis-popup__btn--pdf:hover:not(:disabled),
+.clavis-page .clavis-popup .clavis-button.clavis-popup__btn--words:hover:not(:disabled),
+.clavis-page .clavis-popup .clavis-button.clavis-popup__btn--library:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+
+/* The popup's Sync now: just a blue icon, no filled circle; a light tint shows on hover. */
+.clavis-page .clavis-popup__sync .clavis-button.clavis-button--icon-only {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: rgb(24 90 200);
+}
+
+.clavis-page .clavis-popup__sync .clavis-button.clavis-button--icon-only:hover:not(:disabled),
+.clavis-page
+  .clavis-popup__sync
+  .clavis-button.clavis-button--icon-only:focus-visible:not(:disabled) {
+  background: rgb(24 90 200 / 12%);
+}
+
+.clavis-popup__sync .clavis-button-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.clavis-popup__sync .clavis-button-icon g {
+  stroke-width: 2.25;
 }

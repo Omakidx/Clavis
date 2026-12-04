@@ -30,7 +30,7 @@ async function noHorizontalScroll(page: Page, label: string) {
 async function seed(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('clavis-data', 1);
+      const open = indexedDB.open('clavis-data');
       open.onsuccess = () => resolve(open.result);
       open.onerror = () => reject(open.error);
     });

@@ -64,7 +64,8 @@ const send = (
     listener({ v: 1, type, requestId, ...extra }, background);
   }
 };
-const lastSpeak = () => speakMock.mock.calls.at(-1)![0] as { requestId: string; text: string };
+const lastSpeak = () =>
+  speakMock.mock.calls.at(-1)![0] as { requestId: string; text: string; rate: number };
 
 beforeEach(() => {
   messageListeners.length = 0;
@@ -232,6 +233,106 @@ describe('useReaderNarration', () => {
     await waitFor(() => expect(hook.result.current.status).toBe('playing'));
     expect(lastSpeak().text).toBe('second');
     selection.removeAllRanges();
+  });
+
+  it('"from the selected text" starts at the selection and reads on to the end', async () => {
+    const container = document.createElement('div');
+    const page = document.createElement('div');
+    page.className = 'page';
+    page.dataset['pageNumber'] = '1';
+    const textLayer = document.createElement('div');
+    textLayer.className = 'textLayer';
+    const span = document.createElement('span');
+    span.setAttribute('role', 'presentation');
+    span.dir = 'ltr';
+    span.textContent = 'first second third';
+    textLayer.append(span);
+    page.append(textLayer);
+    container.append(page);
+    document.body.append(container);
+    const text = span.firstChild!;
+    const selection = document.getSelection()!;
+    const range = document.createRange();
+    range.setStart(text, 6);
+    range.setEnd(text, 12);
+    selection.addRange(range);
+    const hook = renderHook(() =>
+      useReaderNarration(
+        controller([model(1, 'first second third')]),
+        { current: container },
+        1,
+        0,
+        1,
+      ),
+    );
+    await act(async () => hook.result.current.start('from-selection', 1, 1));
+    await waitFor(() => expect(hook.result.current.status).toBe('playing'));
+    expect(lastSpeak().text).toBe('second third');
+    selection.removeAllRanges();
+  });
+
+  it('startFrom reads from a given place (a highlight) to the end of the document', async () => {
+    const hook = renderHook(() =>
+      useReaderNarration(
+        controller([model(1, 'first second third'), model(2, 'page two')]),
+        { current: document.createElement('div') },
+        2,
+        0,
+        1,
+      ),
+    );
+    await act(async () => hook.result.current.startFrom(1, 13));
+    await waitFor(() => expect(hook.result.current.status).toBe('playing'));
+    expect(lastSpeak().text).toBe('third');
+    expect(hook.result.current.page).toBe(1);
+  });
+
+  it('a click on a word while listening pronounces it, then reads on from it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const container = document.createElement('div');
+    const page = document.createElement('div');
+    page.className = 'page';
+    page.dataset['pageNumber'] = '1';
+    const textLayer = document.createElement('div');
+    textLayer.className = 'textLayer';
+    const span = document.createElement('span');
+    span.setAttribute('role', 'presentation');
+    span.dir = 'ltr';
+    span.textContent = 'first second third';
+    textLayer.append(span);
+    page.append(textLayer);
+    container.append(page);
+    document.body.append(container);
+    const doc = document as Document & { caretPositionFromPoint?: unknown };
+    doc.caretPositionFromPoint = () =>
+      ({ offsetNode: span.firstChild!, offset: 14 }) as unknown as CaretPosition;
+    const hook = renderHook(() =>
+      useReaderNarration(
+        controller([model(1, 'first second third'), model(2, 'page two')]),
+        { current: container },
+        2,
+        0,
+        1,
+      ),
+    );
+    await act(async () => hook.result.current.start('whole', 1, 2));
+    await waitFor(() => expect(hook.result.current.status).toBe('playing'));
+    expect(lastSpeak().text).toBe('first second third');
+    await act(async () => {
+      span.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, button: 0 }));
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    // The clicked word is pronounced on its own, a little slower, then the reading goes on from it.
+    await waitFor(() => expect(lastSpeak().text).toBe('third'));
+    expect(lastSpeak().rate).toBeCloseTo(0.8);
+    expect(hook.result.current.status).toBe('playing');
+    await act(async () => send('TTS_EVENT', lastSpeak().requestId, { state: 'ended' }));
+    await waitFor(() => expect(lastSpeak().text).toBe('third'));
+    expect(lastSpeak().rate).toBe(1);
+    expect(speakMock).toHaveBeenCalledTimes(3);
+    Reflect.deleteProperty(doc, 'caretPositionFromPoint');
+    container.remove();
+    vi.useRealTimers();
   });
 
   it('normalizes PDF Kangxi radicals before speech without changing source offsets', async () => {

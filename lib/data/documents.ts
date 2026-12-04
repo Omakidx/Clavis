@@ -119,7 +119,7 @@ export async function deleteDocument(fingerprint: string, deps: WriteDeps = {}):
   const signedIn = await (deps.signedIn ?? isSignedIn)();
   const now = (deps.now ?? Date.now)();
   const existed = await transact(
-    [STORE.documents, STORE.highlights, STORE.fileHandoff],
+    [STORE.documents, STORE.highlights, STORE.fileHandoff, STORE.covers],
     'readwrite',
     async (tx) => {
       const documents = tx.objectStore(STORE.documents);
@@ -136,6 +136,7 @@ export async function deleteDocument(fingerprint: string, deps: WriteDeps = {}):
         else await request(marks.delete(mark.id));
       }
       await request(tx.objectStore(STORE.fileHandoff).delete(fingerprint));
+      await request(tx.objectStore(STORE.covers).delete(fingerprint));
       return true;
     },
   );

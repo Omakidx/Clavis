@@ -38,10 +38,10 @@ const on = { signedIn: () => Promise.resolve(true) };
 const FP = 'c'.repeat(64);
 
 describe('the clavis-data schema', () => {
-  it('has the five stores with the documented indexes', async () => {
+  it('has the six stores with the documented indexes', async () => {
     const db = await openDb();
     expect(db.name).toBe(DB_NAME);
-    expect(db.version).toBe(1);
+    expect(db.version).toBe(2);
     expect([...db.objectStoreNames].sort()).toEqual([...STORE_NAMES].sort());
     const tx = db.transaction([...STORE_NAMES], 'readonly');
     const indexes = (name: string) => [...tx.objectStore(name).indexNames].sort();
@@ -50,6 +50,8 @@ describe('the clavis-data schema', () => {
     expect(indexes(STORE.documents)).toEqual(['byDirty', 'byRecent']);
     expect(indexes(STORE.highlights)).toEqual(['byDirty', 'byDoc']);
     expect(indexes(STORE.fileHandoff)).toEqual([]);
+    expect(indexes(STORE.covers)).toEqual([]);
+    expect(tx.objectStore(STORE.covers).keyPath).toBe('fingerprint');
     expect(tx.objectStore(STORE.chat).index('byWord').keyPath).toEqual(['wordKey', 'createdAt']);
     expect(tx.objectStore(STORE.words).keyPath).toBe('wordKey');
     expect(tx.objectStore(STORE.documents).keyPath).toBe('fingerprint');

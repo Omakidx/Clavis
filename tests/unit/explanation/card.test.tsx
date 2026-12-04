@@ -245,7 +245,8 @@ describe('core answer', () => {
       examples: [{ sentence: hostile }, { sentence: '<b>two</b>' }],
     });
     await act(() => Promise.resolve());
-    expect(root.querySelector('img, script, b, a, iframe, svg, style')).toBeNull();
+    // The result itself (not the footer's icons) holds no element made from model text.
+    expect(panel('core').querySelector('img, script, b, a, iframe, svg, style')).toBeNull();
     expect(panel('core').textContent).toContain(hostile);
     expect(panel('core').textContent).toContain('<b>two</b>');
     expect(root.innerHTML).not.toContain('<script>');
