@@ -295,7 +295,8 @@ export class Reader {
     const beforeScale = await this.page
       .locator('.pdfViewer')
       .evaluate((el) => getComputedStyle(el).getPropertyValue('--scale-factor'));
-    await this.tid(HOOK.fitWidth).click();
+    // Fit width is an entry of the zoom menu (the toolbar has no separate button).
+    await this.tid(HOOK.zoomSelect).selectOption('page-width');
     await expect(this.tid(HOOK.zoomSelect)).toHaveValue('page-width');
     const afterScale = await this.page
       .locator('.pdfViewer')

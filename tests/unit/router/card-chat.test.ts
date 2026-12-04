@@ -250,9 +250,9 @@ describe('a frame of another origin inside the page (L-1)', () => {
       error: { code: 'NOT_FOUND' },
     });
     expect(h.chatProvider.chat).not.toHaveBeenCalled();
-    expect(await h.call({ v: 1, type: 'GET_WORD_SAVED', text: 'bank' }, evilFrame())).toMatchObject(
-      { ok: true, data: { saved: false } },
-    );
+    expect(
+      await h.call({ v: 1, type: 'GET_WORD_SAVED', wordKey: await wordKey('bank') }, evilFrame()),
+    ).toMatchObject({ ok: true, data: { saved: false } });
     expect(
       await h.call(
         {
@@ -296,7 +296,7 @@ describe('a frame of another origin inside the page (L-1)', () => {
     expect(await h.call(ask(), sameOriginFrame())).toMatchObject({ ok: true });
     expect(
       await h.call(
-        { v: 1, type: 'GET_WORD_SAVED', text: 'bank' },
+        { v: 1, type: 'GET_WORD_SAVED', wordKey: await wordKey('bank') },
         frameSender('about:blank', 'https://site.com'),
       ),
     ).toMatchObject({ ok: true, data: { saved: true } });

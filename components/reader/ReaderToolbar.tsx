@@ -170,15 +170,6 @@ export function ReaderToolbar({
         >
           <PlusIcon />
         </button>
-        <button
-          type="button"
-          className="clavis-button reader-toolbar__fit-button"
-          disabled={disabled}
-          onClick={() => controller.fitWidth()}
-          data-testid="fit-width"
-        >
-          {t('readerFitWidth')}
-        </button>
       </div>
 
       <div className="reader-toolbar__group">

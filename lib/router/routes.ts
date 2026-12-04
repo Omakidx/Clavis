@@ -442,7 +442,7 @@ export function buildRoutes(services: RouteServices): Route[] {
     // ---- saved words (docs/clavis-sync-design.md 7.4) ---------------------------------
     wordRoute('SAVE_WORD', (message, context) => words.save(message, context)),
     wordRoute('UNSAVE_WORD', (message, context) => words.unsave(message.wordKey, context)),
-    wordRoute('GET_WORD_SAVED', (message, context) => words.isSaved(message.text, context)),
+    wordRoute('GET_WORD_SAVED', (message, context) => words.isSaved(message.wordKey, context)),
 
     // ---- the toolbar's Save and the card's chat (docs/clavis-sync-design.md 7.6) -----------
     cardRoute('SAVE_WORD_LOOKUP', SAVE_LOOKUP_SENDERS, async (message, context) => {

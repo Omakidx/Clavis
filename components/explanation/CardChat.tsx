@@ -115,9 +115,10 @@ export function CardChat({ chat, word, ensureSaved, newId, announce, reposition,
 
   return (
     <section class="ec__chat" aria-labelledby="ec-chat-title" data-clavis="card-chat">
-      <h3 class="ec__chat-title" id="ec-chat-title">
+      {/* Not a heading: the card sits inside pages whose own heading levels it cannot know. */}
+      <p class="ec__chat-title" id="ec-chat-title">
         {t('libraryChatTitle')}
-      </h3>
+      </p>
       {messages.length === 0 ? null : (
         <div class="ec__log" ref={log} role="log" aria-label={t('libraryChatLog', word)}>
           {messages.map((message, index) => (

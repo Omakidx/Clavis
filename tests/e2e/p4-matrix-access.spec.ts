@@ -366,7 +366,18 @@ test.describe('site access granted', () => {
           type: 'ACCOUNT_GET_STATUS',
         });
       }
-      const loading = fromTab.filter((m) => m.type !== 'ACCOUNT_GET_STATUS');
+      // The toolbar's Save asks whether the word is saved: the key (a hash) only, never the text.
+      const savedAsks = fromTab.filter((m) => m.type === 'GET_WORD_SAVED');
+      for (const message of savedAsks) {
+        expect(JSON.parse(message.json), 'the saved check carries only the key').toEqual({
+          v: 1,
+          type: 'GET_WORD_SAVED',
+          wordKey: expect.stringMatching(/^[0-9a-f]{64}$/),
+        });
+      }
+      const loading = fromTab.filter(
+        (m) => m.type !== 'ACCOUNT_GET_STATUS' && m.type !== 'GET_WORD_SAVED',
+      );
       expect(loading, 'one packaged-UI load per document').toHaveLength(3);
       for (const message of loading) {
         expect(JSON.parse(message.json), 'UI loading carries no selected text or target').toEqual({

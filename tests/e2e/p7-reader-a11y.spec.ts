@@ -99,11 +99,14 @@ test.describe('keyboard and focus', () => {
   }) => {
     const { page } = await openReader(context, extensionId);
     await openFixtureReady(page, 'text-1page.pdf');
-    // Tab order from the first control; the pages and their text come after the toolbar.
+    // Tab order from the first control of the tool pill; the pages and their text come after it.
+    // The listen controls sit in the strip above, so they come before it (walked backwards).
     await page.getByRole('button', { name: 'Open PDF' }).focus();
     const stops: string[] = [];
-    for (let i = 0; i < 15; i++) {
-      await page.keyboard.press('Tab');
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press(i < 10 ? 'Tab' : 'Shift+Tab');
+      if (i === 10) await page.getByRole('button', { name: 'Open PDF' }).focus();
+      if (i === 10) await page.keyboard.press('Shift+Tab');
       const stop = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
         if (!el || el === document.body) return null;
@@ -141,13 +144,13 @@ test.describe('keyboard and focus', () => {
       'Zoom out',
       'Zoom level',
       'Zoom in',
-      'Fit width',
       'Find',
       // S-08: the toolbar gained a Highlights toggle after Find.
       'Highlights',
+      'PDF pages',
     ]);
-    expect(stops.slice(10, 14)).toEqual(['Listen to document', 'Play', 'Speed', 'Follow along']);
-    expect(stops[14]).toBe('PDF pages');
+    // Backwards from Open PDF: the listen controls of the strip, nearest first.
+    expect(stops.slice(10, 14)).toEqual(['Follow along', 'Speed', 'Play', 'Listen to document']);
   });
 
   test('page changes and the open/close of a document reach a polite live region', async ({

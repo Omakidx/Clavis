@@ -269,7 +269,7 @@ export function createWordHandlers(deps: WordHandlerDeps) {
     },
 
     async isSaved(
-      text: string,
+      key: string,
       context: RouteContext,
     ): Promise<MessageReply<{ saved: boolean; wordKey: string }>> {
       if (context.sender.kind === 'content') {
@@ -281,7 +281,6 @@ export function createWordHandlers(deps: WordHandlerDeps) {
           });
         }
       }
-      const key = await computeWordKey(text);
       const word = await getWord(key);
       // From a web page, a word saved elsewhere shows as not saved here.
       return success({

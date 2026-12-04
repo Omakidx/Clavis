@@ -1,13 +1,15 @@
 import { browser } from 'wxt/browser';
 import { MESSAGE_VERSION } from '../config/constants';
 import type { SelectionSnapshot } from '../contracts/selection';
+import { wordKey } from '../../shared/api-contract/words';
 import type { SaveWordOutcome, ToolbarActions } from './ui-api';
 
 /**
  * The content-side half of the toolbar's in-place Save (SAVE_WORD_LOOKUP, GET_WORD_SAVED and
  * UNSAVE_WORD). Plain objects and no zod: this ships inside the observer (budget 18 KB gzip).
  * The background does the look-up (the same core request as Lookup) and the save; the source of
- * the word is derived there from the sender, never sent from here.
+ * the word is derived there from the sender, never sent from here. The "is it saved?" question
+ * carries only the word's key (its hash): on a selection alone, no text leaves the page.
  */
 
 export interface WordSaverDeps {
@@ -72,7 +74,7 @@ export function createWordSaver(
       );
     },
     async isWordSaved(text: string) {
-      const reply = await call({ type: 'GET_WORD_SAVED', text });
+      const reply = await call({ type: 'GET_WORD_SAVED', wordKey: await wordKey(text) });
       const data = isRecord(reply) && reply['ok'] === true ? reply['data'] : undefined;
       return isRecord(data) && typeof data['wordKey'] === 'string'
         ? { saved: data['saved'] === true, wordKey: data['wordKey'] }

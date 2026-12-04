@@ -64,8 +64,10 @@ test('with a toolbar showing, the page gets no shadow root, cannot press or dism
     expect(await expectShown(page)).toBe(true);
 
     const setup = await log.read();
+    // The toolbar asks whether the word is saved with its key alone (a hash), never the text.
     expect(setup.filter((m) => m.fromTab).map((m) => JSON.parse(m.json))).toEqual([
       { v: 1, type: 'LOAD_TOOLBAR' },
+      { v: 1, type: 'GET_WORD_SAVED', wordKey: expect.stringMatching(/^[0-9a-f]{64}$/) },
     ]);
 
     // The page aims synthetic clicks at the middle of the Explain button.

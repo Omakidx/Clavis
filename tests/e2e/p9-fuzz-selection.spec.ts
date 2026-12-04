@@ -99,7 +99,7 @@ const STRUCTURE_FN = `function () {
     }
   }
   const bad = ['script','iframe','frame','object','embed','img','math','video','audio','source','link','meta','base','form','input','textarea','select','template']
-    .filter((t) => root.querySelector(t) !== null);
+    .filter((t) => root.querySelector(t + ':not([data-clavis="card-chat-input"])') !== null);
   const onAttrs = Array.from(attrs).filter((n) => n.startsWith('on'));
   const artwork = Array.from(root.querySelectorAll('svg')).map((e) => e.outerHTML);
   return { tags: Array.from(tags).sort(), attrs: Array.from(attrs).sort(), urlish, forbidden: [...bad, ...onAttrs], artwork };
@@ -332,9 +332,11 @@ async function runPayload(text: string, mode: 'selected' | 'context'): Promise<v
   expect(collapse(panelText)).toContain(collapse(clip(echo, 300)));
   const structure = await cardStructure(card);
   expect(structure.forbidden, 'the card must not contain script, img, a, form ...').toEqual([]);
-  expect(structure.artwork, 'hostile text must not add or change SVG artwork').toEqual(
-    benignCard.artwork,
-  );
+  // Only artwork the benign cards (a sentence's, and a savable word's with Save and the chat) have.
+  expect(
+    structure.artwork.filter((a) => !benignCard.artwork.includes(a)),
+    'hostile text must not add or change SVG artwork',
+  ).toEqual([]);
   for (const tag of structure.tags) expect(benignCard.tags, `card tag <${tag}>`).toContain(tag);
   for (const attr of structure.attrs)
     expect(benignCard.attrs, `card attribute ${attr}`).toContain(attr);
@@ -371,7 +373,10 @@ async function runPayload(text: string, mode: 'selected' | 'context'): Promise<v
   expect(collapse(section)).toContain(collapse(clip(echo, 300)));
   const panelStruct = await panelStructure(panel);
   expect(panelStruct.forbidden).toEqual([]);
-  expect(panelStruct.artwork).toEqual(benignPanel.artwork);
+  expect(
+    panelStruct.artwork.filter((a) => !benignPanel.artwork.includes(a)),
+    'hostile text must not add or change the panel artwork',
+  ).toEqual([]);
   for (const tag of panelStruct.tags) expect(benignPanel.tags, `panel tag <${tag}>`).toContain(tag);
   for (const attr of panelStruct.attrs)
     expect(benignPanel.attrs, `panel attribute ${attr}`).toContain(attr);
@@ -414,6 +419,45 @@ test('baseline: a harmless selection gives the card and panel structure the host
   benignPanel = await panelStructure(panel);
   expect(benignPanel.forbidden).toEqual([]);
   await panel.close();
+
+  // A single word is savable: its card also carries Save and the chat (its Send icon). The
+  // hostile cards are compared against both shapes.
+  await page.keyboard.press('Escape');
+  await tb(page).waitHidden();
+  await dblclickText(page, page, 'bank');
+  await tb(page).waitShown();
+  await tb(page).click('explain');
+  const wordCard = cardOf(page);
+  await wordCard.waitFor(CARD.ready('core'));
+  const word = await cardStructure(wordCard);
+  expect(word.forbidden).toEqual([]);
+  const union = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])].sort();
+  benignCard = {
+    tags: union(benignCard.tags, word.tags),
+    attrs: union(benignCard.attrs, word.attrs),
+    urlish: union(benignCard.urlish, word.urlish),
+    forbidden: [],
+    artwork: union(benignCard.artwork, word.artwork),
+  };
+  // The word's side panel likewise (Save, Pronounce and the chat appear for a savable word).
+  await wordCard.click(CARD.sidePanel);
+  await expect.poll(() => wordCard.text(CARD.live)).toBe('Opened in the side panel.');
+  const wordPanel = await openPanelPage(
+    h.ext.context,
+    h.ext.extensionId,
+    await tabIdOf(h.ext.serviceWorker, page),
+  );
+  await expect(wordPanel.getByTestId('panel-selected')).toBeVisible();
+  const panelWord = await panelStructure(wordPanel);
+  expect(panelWord.forbidden).toEqual([]);
+  benignPanel = {
+    tags: union(benignPanel.tags, panelWord.tags),
+    attrs: union(benignPanel.attrs, panelWord.attrs),
+    urlish: union(benignPanel.urlish, panelWord.urlish),
+    forbidden: [],
+    artwork: union(benignPanel.artwork, panelWord.artwork),
+  };
+  await wordPanel.close();
   await dispose();
 });
 

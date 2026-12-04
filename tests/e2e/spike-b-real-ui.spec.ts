@@ -215,7 +215,9 @@ test('keyboard shortcut (proposed command): works without site access, and focus
   await tb(page).waitShown();
   // Keyboard users land on the first action, then can activate it without a mouse.
   await expect.poll(() => tb(page).focusedAction()).toBe('explain');
-  // Visible order: Lookup → Speak → speed.
+  // Visible order: Lookup → Save → Speak → speed.
+  xdotool('key', 'Right');
+  await expect.poll(() => tb(page).focusedAction()).toBe('save');
   xdotool('key', 'Right');
   await expect.poll(() => tb(page).focusedAction()).toBe('listen');
   xdotool('key', 'Right');

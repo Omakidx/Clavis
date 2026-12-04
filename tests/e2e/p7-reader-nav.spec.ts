@@ -240,7 +240,8 @@ test.describe('zoom and navigation controls', () => {
     await page.getByRole('button', { name: 'Zoom out' }).click();
     await page.getByRole('button', { name: 'Zoom out' }).click();
     await expect.poll(width).toBeLessThan(816);
-    await page.getByTestId('fit-width').click();
+    // Fit width is an entry of the zoom menu (no separate button).
+    await page.getByTestId('zoom-select').selectOption('page-width');
     await expect(zoom).toHaveValue('page-width');
     const fit = await page.evaluate(() => {
       const container = document.querySelector<HTMLElement>('[data-testid=viewer-container]')!;

@@ -2,6 +2,8 @@
  * popup window (Chrome draws the window frame, so its own corners cannot be rounded). */
 .clavis-page--narrow:has(.clavis-popup) {
   margin: 8px;
+  /* Inside the margins even when the popup is as narrow as 320px: no horizontal scroll. */
+  max-width: calc(100% - 16px);
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);

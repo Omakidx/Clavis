@@ -89,7 +89,9 @@ export const unsaveWordMessageSchema = z.strictObject({
 export const getWordSavedMessageSchema = z.strictObject({
   v,
   type: z.literal('GET_WORD_SAVED'),
-  text: z.string().trim().min(1).max(MAX_SAVED_TEXT_CHARS),
+  // The key alone (the hash of the normalized text): a selection never sends its text just to
+  // find out whether it is already saved.
+  wordKey: Hex64,
 });
 
 /** The routes a card host may call (content scripts, the reader, the practice page, the panel). */

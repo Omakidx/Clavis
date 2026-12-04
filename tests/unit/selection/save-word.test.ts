@@ -57,6 +57,13 @@ describe('createWordSaver', () => {
     });
     const saver = createWordSaver({ send, newId: () => 'r' });
     expect(await saver.isWordSaved('bank')).toEqual({ saved: true, wordKey: 'k' });
+    // The question carries the key of the normalized text, never the text.
+    expect(send).toHaveBeenLastCalledWith({
+      v: 1,
+      type: 'GET_WORD_SAVED',
+      wordKey: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    expect(JSON.stringify(send.mock.calls.at(-1))).not.toContain('bank');
     expect(await saver.unsaveWord('k')).toBe(true);
     const silent = createWordSaver({
       send: () => Promise.reject(new Error('gone')),

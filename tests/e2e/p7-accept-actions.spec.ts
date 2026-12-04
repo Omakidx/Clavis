@@ -462,6 +462,9 @@ test.describe('Listen with a (scripted) voice, the positive path', () => {
       // A sentence is spoken whole, in one call.
       const line = pageLines(accept('basic-1page.pdf'), 1)[0]!;
       const calls = (await scriptedCalls(worker)).length;
+      // The word's toolbar sits over the start of the line: dismiss it before the drag.
+      await reader.page.keyboard.press('Escape');
+      await tb(reader.page).waitHidden();
       await dragSelectText(reader.page, 1, line.text);
       await tb(reader.page).waitShown();
       await listen.click('listen');
