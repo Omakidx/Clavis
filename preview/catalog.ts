@@ -34,7 +34,7 @@ const e = (
 });
 /** `do` steps, joined. */
 const steps = (...list: string[]): string => list.join('~');
-const KEY = 'gsk_PreviewKey0000000000000000000000000000000000abcd';
+const KEY = 'gsk_FAKEPreviewKey00000000000000000000000000000abcd';
 
 export const GROUPS: Group[] = [
   {

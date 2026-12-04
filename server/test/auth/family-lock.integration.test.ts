@@ -190,6 +190,9 @@ describe.skipIf(!adminUrl)('refresh-token family serialisation (M1)', () => {
 
     it('keeps a family whose revocation is recent, and purges one that expired long ago', async () => {
       const h = await mk();
+      // The purge measures age by the database's own now(), while logout stamps revoked_at with
+      // the harness clock. Run this test on real time so "recent" stays recent whatever the date.
+      h.clock.t = Date.now();
       const recent = await extSignIn(h, who(), 1);
       const old = await extSignIn(h, who(), 2);
       await postJson(h, '/v1/auth/extension/logout', { refreshToken: recent.refreshToken });

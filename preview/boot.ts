@@ -27,7 +27,7 @@ import { FEATURES } from '../lib/config/constants';
 import { closeDb } from '../lib/data/db';
 import { setStorageState } from '../lib/data/documents';
 
-const FAKE_KEY = 'gsk_PreviewKey0000000000000000000000000000000000abcd';
+const FAKE_KEY = 'gsk_FAKEPreviewKey00000000000000000000000000000abcd';
 const v = MESSAGE_VERSION;
 
 async function seedSidePanel(): Promise<void> {

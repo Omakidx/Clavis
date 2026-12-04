@@ -75,3 +75,10 @@ regexes = ['''Y2xhdmlzLWUyZS1GQUtFLX[A-Za-z0-9+/=]+''']
 description = "Made-up Groq key in the S-09 test's history"
 targetRules = ["groq-api-key", "generic-api-key"]
 regexes = ['''gsk_S09abcdefghijklmnopqrstuvwxyz0123456789ABCD''']
+
+# The first commit of the UI preview harness (preview/boot.ts, preview/catalog.ts) used this
+# made-up key before it was renamed to the gsk_FAKE form; it stays in git history.
+[[allowlists]]
+description = "Made-up Groq key in the preview harness's history"
+targetRules = ["groq-api-key", "generic-api-key"]
+regexes = ['''gsk_PreviewKey0000000000000000000000000000000000abcd''']
