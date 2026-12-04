@@ -50,8 +50,9 @@ const create = (omit: Array<keyof ToolbarActions> = []): ToolbarHandle => {
   toolbar = createToolbar(createPreactRenderer(), { actions: actions(omit) });
   return toolbar;
 };
+// A frame (the saved check waits for the first paint) plus the pending promises.
 const flush = async (): Promise<void> => {
-  await vi.advanceTimersByTimeAsync(0);
+  await vi.advanceTimersByTimeAsync(20);
 };
 
 beforeEach(() => {

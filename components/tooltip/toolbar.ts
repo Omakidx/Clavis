@@ -138,6 +138,9 @@ export function createToolbar(
   let pointerInside = false;
   let releaseTimer: number | undefined;
   let announceTimer: number | undefined;
+  /** The deferred "already saved?" question: a frame, then a timer (both cancelled on reset). */
+  let savedAskFrame = 0;
+  let savedAskTimer: number | undefined;
   let frame = 0;
   /**
    * One slot per action, so Listen and Explain never abort each other. `id` invalidates the settle
@@ -839,6 +842,14 @@ export function createToolbar(
     notice = '';
     cancelRun();
     win.clearTimeout(announceTimer);
+    cancelSavedAsk();
+  }
+
+  function cancelSavedAsk(): void {
+    if (savedAskFrame !== 0) win.cancelAnimationFrame(savedAskFrame);
+    savedAskFrame = 0;
+    win.clearTimeout(savedAskTimer);
+    savedAskTimer = undefined;
   }
 
   function show(next: CapturedSelection): void {
@@ -847,7 +858,15 @@ export function createToolbar(
     reset();
     mode = next.overLimit ? 'too-long' : 'actions';
     open();
-    refreshSaved();
+    // The "already saved?" question (a hash, then a message) waits for the first frame to paint:
+    // it must never add to the toolbar's latency.
+    savedAskFrame = win.requestAnimationFrame(() => {
+      savedAskFrame = 0;
+      savedAskTimer = win.setTimeout(() => {
+        savedAskTimer = undefined;
+        if (visible && selection === next) refreshSaved();
+      }, 0);
+    });
     if (next.overLimit) {
       announce(t('toolbarTooLongLive', LIMITS.maxSelectionChars.toLocaleString()));
     }
@@ -911,6 +930,7 @@ export function createToolbar(
       // Nothing may fire after the toolbar is gone (an orphaned content script cleans up here).
       win.clearTimeout(releaseTimer);
       win.clearTimeout(announceTimer);
+      cancelSavedAsk();
       if (frame !== 0) win.cancelAnimationFrame(frame);
       frame = 0;
       cancelRun();
