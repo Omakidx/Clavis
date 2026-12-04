@@ -37,7 +37,9 @@
   align-items: flex-start;
   gap: 6px;
   width: max-content;
-  max-width: min(352px, calc(100vw - 16px));
+  /* Room for the four actions on one row even with wide system fonts (Linux); narrow windows
+     still wrap it. */
+  max-width: min(400px, calc(100vw - 16px));
   font:
     13px/1.5 system-ui,
     sans-serif;
