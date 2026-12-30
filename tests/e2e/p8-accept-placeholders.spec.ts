@@ -1,9 +1,18 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { extensionPath } from './fixtures';
+import { readZip } from '../../scripts/lib/zip.mjs';
 import { ALL_STATES } from './p8-accept-support/states';
 import { startWorld } from './p8-accept-support/world';
 
@@ -79,7 +88,14 @@ let unpacked = '';
 test.beforeAll(() => {
   if (zipPath === undefined) return;
   unpacked = mkdtempSync(path.join(tmpdir(), 'clavis-zip-'));
-  execFileSync('unzip', ['-q', zipPath, '-d', unpacked]);
+  // The project's own reader: not every CI image has an `unzip` program (Windows lost it).
+  for (const entry of readZip(readFileSync(zipPath))) {
+    if (entry.isDirectory) continue;
+    const file = path.resolve(unpacked, entry.name);
+    if (!file.startsWith(unpacked + path.sep)) throw new Error(`unsafe ZIP path: ${entry.name}`);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, entry.read());
+  }
 });
 test.afterAll(() => {
   if (unpacked !== '') rmSync(unpacked, { recursive: true, force: true });
