@@ -867,7 +867,7 @@ All routes are strict zod schemas with `v`. Unknown routes get no reply, and dis
 
 Headers on dashboard responses:
 
-- `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`;
+- `Content-Security-Policy: default-src 'self'; script-src 'self' https://staging.z11.dev; style-src 'self'; img-src 'self' data:; connect-src 'self' https://staging.z11.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`;
 - HSTS (1 year), `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy` minimal.
 
 ### 8.2 Pages

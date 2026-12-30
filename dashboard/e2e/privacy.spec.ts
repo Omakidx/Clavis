@@ -14,7 +14,10 @@ test.describe('privacy page', () => {
     const html = await res.text();
     expect(html).not.toMatch(/\sstyle\s*=/i);
     expect(html).not.toMatch(/<style[\s>]/i);
-    expect(html).not.toMatch(/<script/i);
+    // The visitor-monitoring script is the only one on the page.
+    expect(html.match(/<script[^>]*>/gi)).toEqual([
+      '<script async src="https://staging.z11.dev/pt/l.js" data-key="z11pk_q4TDx8bXfbLOvq907dxMDQ">',
+    ]);
     expect((await request.get('/privacy/')).status()).toBe(200);
 
     await page.goto('/privacy');

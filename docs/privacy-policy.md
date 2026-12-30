@@ -1,18 +1,19 @@
 # Clavis privacy policy
 
-**Effective date:** 2026-11-29  
+**Effective date:** 2026-12-30  
 **Publisher:** Omakidx · **Contact:** awwalm513@gmail.com
 
 Clavis is a Chrome extension that helps you understand and pronounce text you select on websites and in PDFs you open in Clavis. It can also keep a library of words you save. This policy explains what data Clavis handles, where it goes, and how to delete it. It covers the Clavis extension and the Clavis web dashboard at `https://clavis-api-production.up.railway.app`.
 
 ## The short version
 
-- **You do not need an account.** If you never sign in, Clavis **does not contact any server of the publisher's**: the publisher does not receive, store or sell your data, and everything Clavis saves stays in your Chrome profile.
+- **You do not need an account.** If you never sign in, the extension **does not contact any server of the publisher's**: the publisher does not receive, store or sell your data, and everything Clavis saves stays in your Chrome profile.
 - **An account is optional.** If you sign in with Google, Clavis stores your saved words, chats, reading progress, highlight positions and any PDFs you choose to save on a server run by the publisher, so they follow you across devices and appear in the web dashboard.
 - When you ask for an explanation, save a word from the toolbar, or send a chat message about a saved word, the text involved goes to **Groq**, the AI provider, using **your own** Groq API key. Selecting text alone sends nothing. **Your Groq key is never sent to Clavis's server.**
 - The Clavis server **never calls an AI provider**, does not sell your data, and shows no ads.
 - **Listen** sends nothing to Groq. Automatic tries a matching on-device voice first, then a matching online voice if no local voice is available or can start. Online voices send the spoken text to their provider, including text from a PDF document or section you ask to hear.
 - PDFs you open in Clavis are read inside your browser. A PDF is uploaded only if you are signed in and choose **Save to account**.
+- **The extension has no analytics.** The web dashboard, which is a website, uses the publisher's own visitor-monitoring service, Z11, to count visits and find faults (see [Dashboard monitoring](#dashboard-monitoring)).
 - You can export everything in your account and delete your account from the dashboard at any time.
 
 ## What Clavis handles
@@ -30,7 +31,7 @@ Clavis is a Chrome extension that helps you understand and pronounce text you se
 | Your Google account email address, name and identifier | When you sign in | Sent to and stored on the Clavis server. |
 | Settings and setup state (see [What Clavis stores on your device](#what-clavis-stores-on-your-device)) | When you change them | Stored in Chrome's extension storage on your device. Not synced. |
 
-Clavis does **not** collect analytics, advertising identifiers or crash reports, and does not track your browsing. The only page addresses Clavis keeps are those of pages where **you** saved a word, as described below. Clavis never sends text from password fields, form inputs or other editable areas, either as the selection or as nearby text.
+The Clavis extension does **not** collect analytics, advertising identifiers or crash reports, and does not track your browsing. The web dashboard is monitored as described in [Dashboard monitoring](#dashboard-monitoring). The only page addresses Clavis keeps are those of pages where **you** saved a word, as described below. Clavis never sends text from password fields, form inputs or other editable areas, either as the selection or as nearby text.
 
 ## What Groq receives
 
@@ -92,15 +93,30 @@ When you first sign in, saved words, highlights and reading progress already on 
 
 **What is never synced.** Your Groq API key, your preferences and settings, which sites Clavis is turned off on, and text you select and explain without saving it.
 
-**The web dashboard.** At `https://clavis-api-production.up.railway.app` you sign in with Google to browse and delete your saved words and documents, read saved chats (read-only), download or remove stored PDFs, export your data, sign out everywhere and delete your account. It sets one cookie that keeps you signed in (up to 7 days of inactivity and 30 days in total, and it is removed when you sign out). It does not use analytics or advertising cookies, and loads no third-party scripts.
+**The web dashboard.** At `https://clavis-api-production.up.railway.app` you sign in with Google to browse and delete your saved words and documents, read saved chats (read-only), download or remove stored PDFs, export your data, sign out everywhere and delete your account. It sets one cookie that keeps you signed in (up to 7 days of inactivity and 30 days in total, and it is removed when you sign out). It uses no analytics or advertising cookies. It loads one script from another address, for monitoring, described next.
+
+### Dashboard monitoring
+
+Every page of the web dashboard, including this policy, loads a script from Z11 (`https://staging.z11.dev`), a visitor-monitoring service run by the publisher of Clavis, whether or not you are signed in. The extension does not load it. The script sets no cookies. It sends Z11:
+
+- which dashboard pages are opened and in what order, and the name of the website that linked to the dashboard, if any. Identifiers of words and documents in page addresses are replaced with a placeholder, and search terms are left out;
+- how quickly pages load and respond;
+- errors on the page, and requests that fail or are slow: the masked address, the result and the time taken. Error messages are shortened, and addresses, emails, quoted text and numbers in them are replaced with placeholders;
+- signs that a button or form is not working, such as repeated clicks, with the button's or form's general name (for example "Delete word").
+
+It is not given your saved words, chats, document titles, PDFs, email address or name. If your browser sends the Global Privacy Control signal, the script limits itself to basic page-view and speed data.
+
+**IP address and browser.** Your browser's connection to Z11 passes through Cloudflare and carries your IP address and browser type, as with any website. Z11 uses the IP address only in memory, to limit abuse, and does not store it. It stores your country and a general device and browser type (for example "mobile"), not the full browser details, and creates no identifier that could recognize you on a later visit.
+
+**How long it is kept.** Records of individual events, such as an error, are deleted after at most 90 days. Totals, such as the number of visits to a page on a given day, are deleted after at most 400 days. Backups of the Z11 database, made before some updates, can hold a copy for longer.
 
 ## How Clavis uses data
 
 - Clavis uses website content only to show its toolbar and, when you ask, to get an explanation or read the text aloud. This is the feature you asked for.
 - With an account, Clavis uses your email and name to identify your account and show you who is signed in, and uses your saved words, chats, reading data and PDFs only to store them, sync them to your devices and show them to you in the extension and the dashboard.
 - Clavis does not sell data. It does not use data for advertising, to judge creditworthiness, or for lending. It does not use your data to train AI models, and the Clavis server does no AI processing of it.
-- Clavis does not transfer your data to anyone except: Groq, to provide the explanation or chat answer you asked for; a voice provider when Automatic falls back to an online voice or you choose one, to speak the text; Google, which handles your sign-in; and Railway, the hosting provider described next, which stores the account data on the publisher's behalf.
-- Without an account, the publisher has no access to your data and no person at the publisher reads it, because none of it reaches the publisher.
+- Clavis does not transfer your data to anyone except: Groq, to provide the explanation or chat answer you asked for; a voice provider when Automatic falls back to an online voice or you choose one, to speak the text; Google, which handles your sign-in; Railway, the hosting provider described next, which stores the account data on the publisher's behalf; and Cloudflare, which carries the traffic described in [Dashboard monitoring](#dashboard-monitoring) to the publisher's monitoring service.
+- Without an account, the publisher has no access to your data and no person at the publisher reads it, because none of it reaches the publisher. Opening the dashboard's website, including this policy, sends only the visit data described in [Dashboard monitoring](#dashboard-monitoring).
 
 ## Where account data is stored and who can access it (with an account)
 

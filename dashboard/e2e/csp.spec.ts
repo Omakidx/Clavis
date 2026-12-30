@@ -58,6 +58,19 @@ readerTest.describe('CSP across pages', () => {
         await page.goto(path);
         await expect(page.locator('main')).toBeVisible();
       }
+      // A name holding a saved word or document title needs a neutral one for visitor monitoring.
+      for (const [path, marker] of [
+        ['/words', 'Delete word'],
+        ['/documents', 'Delete document'],
+      ] as const) {
+        await page.goto(path);
+        await expect(page.locator(`[data-z11-label="${marker}"]`).first()).toBeVisible();
+        expect(
+          await page
+            .locator('main .cards [aria-label]:not([data-z11-label])')
+            .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))),
+        ).toEqual([]);
+      }
       await page.goto('/words?q=ephemeral');
       await page.getByRole('link', { name: 'ephemeral' }).click();
       await page.getByRole('button', { name: /Open source page/ }).click();
