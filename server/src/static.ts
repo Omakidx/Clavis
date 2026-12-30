@@ -24,11 +24,13 @@ export function isApiPath(p: string): boolean {
   return API_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 }
 
+/** Visitor monitoring (the script tag in dashboard/index.html and dashboard/build/privacy-page.ts). */
+const MONITORING_ORIGIN = 'https://staging.z11.dev';
+
 // Design §8: dashboard security headers. HSTS is added only when the origin is https.
 function securityHeaders(https: boolean): Record<string, string> {
   return {
-    'Content-Security-Policy':
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+    'Content-Security-Policy': `default-src 'self'; script-src 'self' ${MONITORING_ORIGIN}; style-src 'self'; img-src 'self' data:; connect-src 'self' ${MONITORING_ORIGIN}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`,
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',

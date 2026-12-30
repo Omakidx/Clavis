@@ -54,7 +54,11 @@ describe('dashboard static serving', () => {
     const res = await app.request('/');
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('<title>Clavis</title>');
-    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    const csp = res.headers.get('content-security-policy');
+    expect(csp).toContain("frame-ancestors 'none'");
+    // Exactly one outside origin, for the visitor-monitoring script and its reports.
+    expect(csp).toContain("script-src 'self' https://staging.z11.dev;");
+    expect(csp).toContain("connect-src 'self' https://staging.z11.dev;");
     expect(res.headers.get('cache-control')).toBe('no-cache');
   });
 

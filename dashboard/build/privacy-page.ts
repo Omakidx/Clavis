@@ -16,6 +16,10 @@ export const PLACEHOLDERS = [
 /** Set to "1" (the production Docker build does) to FAIL the build while placeholders remain. */
 export const STRICT_ENV = 'CLAVIS_POLICY_STRICT';
 
+/** Visitor monitoring: the same tag as in dashboard/index.html (this page does not use that shell). */
+const MONITORING_TAG =
+  '<script async src="https://staging.z11.dev/pt/l.js" data-key="z11pk_q4TDx8bXfbLOvq907dxMDQ"></script>';
+
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -59,6 +63,7 @@ export function renderPrivacyPage(markdown: string): string {
 <meta name="description" content="How Clavis handles your data.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/privacy/privacy.css">
+${MONITORING_TAG}
 </head>
 <body>
 <a class="skip-link" href="#policy">Skip to the policy</a>
@@ -68,7 +73,8 @@ ${body}</main>
 </body>
 </html>
 `;
-  if (/\sstyle\s*=|<script|<style|\son[a-z]+\s*=/i.test(html)) {
+  // The monitoring tag is the only script allowed; anything else fails the build.
+  if (/\sstyle\s*=|<script|<style|\son[a-z]+\s*=/i.test(html.replace(MONITORING_TAG, ''))) {
     throw new Error('privacy page: generated HTML contains inline style/script/handlers');
   }
   return html;

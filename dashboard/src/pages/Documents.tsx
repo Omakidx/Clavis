@@ -205,6 +205,7 @@ function DocumentsLoaded({ onReload }: { onReload(): void }) {
               const p = progressOf(d);
               const name = d.title ?? 'Untitled PDF';
               const stored = d.storage.state === 'stored';
+              // data-z11-label: visitor monitoring reports this name, never the document's title.
               return (
                 <li key={d.fingerprint} className="card card--doc">
                   <div className="card__main">
@@ -216,6 +217,7 @@ function DocumentsLoaded({ onReload }: { onReload(): void }) {
                           max={p.max}
                           value={p.value}
                           aria-label={`Reading progress for ${name}`}
+                          data-z11-label="Reading progress"
                         />
                       ) : null}
                     </p>
@@ -239,6 +241,7 @@ function DocumentsLoaded({ onReload }: { onReload(): void }) {
                           href={fileUrl(d.fingerprint)}
                           download
                           aria-label={`Download ${name}`}
+                          data-z11-label="Download"
                         >
                           Download
                         </a>
@@ -246,6 +249,7 @@ function DocumentsLoaded({ onReload }: { onReload(): void }) {
                           type="button"
                           className="btn btn--quiet btn--small"
                           aria-label={`Remove file for ${name}`}
+                          data-z11-label="Remove file"
                           onClick={() => {
                             setActionError(null);
                             setPending({ kind: 'remove-file', doc: d });
@@ -259,6 +263,7 @@ function DocumentsLoaded({ onReload }: { onReload(): void }) {
                       type="button"
                       className="btn btn--quiet btn--small"
                       aria-label={`Delete document ${name}`}
+                      data-z11-label="Delete document"
                       onClick={() => {
                         setActionError(null);
                         setPending({ kind: 'delete', doc: d });

@@ -238,6 +238,8 @@ function WordList({ q, searching, onReload }: { q: string; searching: boolean; o
                   type="button"
                   className="btn btn--quiet btn--small"
                   aria-label={`Delete ${w.text}`}
+                  // Visitor monitoring reports this name, never the saved word.
+                  data-z11-label="Delete word"
                   onClick={() => {
                     setDeleteError(null);
                     setPendingDelete(w);

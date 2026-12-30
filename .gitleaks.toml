@@ -82,3 +82,17 @@ regexes = ['''gsk_S09abcdefghijklmnopqrstuvwxyz0123456789ABCD''']
 description = "Made-up Groq key in the preview harness's history"
 targetRules = ["groq-api-key", "generic-api-key"]
 regexes = ['''gsk_PreviewKey0000000000000000000000000000000000abcd''']
+
+# The Z11 visitor-monitoring key in the dashboard's script tag is PUBLIC: every visitor's browser
+# receives it, and it only names the site the visits belong to. It grants no read access.
+[[allowlists]]
+description = "Public Z11 site key in the dashboard's monitoring script tag"
+targetRules = ["generic-api-key"]
+# AND: suppress only this exact key, and only in these three files.
+condition = "AND"
+paths = [
+  '''(^|/)dashboard/index\.html$''',
+  '''(^|/)dashboard/build/privacy-page\.ts$''',
+  '''(^|/)dashboard/e2e/privacy\.spec\.ts$''',
+]
+regexes = ['''^z11pk_q4TDx8bXfbLOvq907dxMDQ$''']
