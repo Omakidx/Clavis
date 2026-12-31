@@ -27,11 +27,11 @@
     },
     {
       "id": "reader-page-js",
-      "description": "PDF reader startup JavaScript: entry chunk and every static import, including shared React and validation code; excludes dynamic PDF.js and UI imports; raised from 96 KiB to 99 KiB for the start page's inlined icons, the toolbar's in-place Save in the reader and the reader's own Hugeicons set (2026-12)",
+      "description": "PDF reader startup JavaScript: entry chunk and every static import, including shared React and validation code; excludes dynamic PDF.js and UI imports; raised from 96 KiB to 99 KiB for the start page's inlined icons, the toolbar's in-place Save in the reader and the reader's own Hugeicons set (2026-12), then to 100 KiB for the vite 8.3.7 patch's ~5-byte bundle increase",
       "files": ["chunks/reader-*.js"],
       "includeStaticImports": true,
       "aggregate": true,
-      "maxGzipBytes": 101376,
+      "maxGzipBytes": 102400,
       "required": true
     },
     {
